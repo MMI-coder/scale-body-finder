@@ -20,6 +20,7 @@ export const BODY_TYPES = ["Seamless","Jointed"]
 
 const IMAGES = {
   "86Toys 86-TS01-A.jpg": require("../images/86Toys 86-TS01-A.jpg"),
+  "DAMToys FSSB-01.jpg": require("../images/DAMToys FSSB-01.jpg"),
   "Longshan LSJS-TS01.jpg": require("../images/Longshan LSJS-TS01.jpg"),
   "MJ-AF01.jpg": require("../images/MJ-AF01.jpg"),
   "N-1A.jpg": require("../images/N-1A.jpg"),
@@ -2112,6 +2113,56 @@ export const BODIES = [
     },
     "imageW": 1200,
     "imageH": 1600
+  },
+  {
+    "code": "FSSB-01",
+    "name": "FSSB-01",
+    "manufacturer": "DAMToys",
+    "material": "Silicone",
+    "gender": "Female",
+    "bodyType": "Seamless",
+    "build": null,
+    "bustPiece": null,
+    "pegMin": null,
+    "pegMax": null,
+    "pegMfr": 265,
+    "head": null,
+    "heightMin": null,
+    "heightMax": null,
+    "bust": 150,
+    "underbust": null,
+    "waist": 100,
+    "hips": 165,
+    "breastHeight": null,
+    "breastWidth": null,
+    "breastDepth": null,
+    "waistWidth": null,
+    "hipWidth": null,
+    "shoulder": 67,
+    "arm": null,
+    "inseam": null,
+    "feet": "Removable",
+    "image": "DAMToys FSSB-01.jpg",
+    "notes": null,
+    "headSize": 38,
+    "heightSource": "derived",
+    "pegSource": "manufacturer",
+    "heightsByHead": {
+      "38": {
+        "min": 279,
+        "max": 279
+      },
+      "37.5": {
+        "min": 278.5,
+        "max": 278.5
+      },
+      "38.5": {
+        "min": 279.5,
+        "max": 279.5
+      }
+    },
+    "imageW": 1440,
+    "imageH": 1800
   }
 ]
 
