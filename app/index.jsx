@@ -13,6 +13,7 @@ import {
 import BatchPanel from '../Components/BatchPanel'
 import BodyCard from '../Components/BodyCard'
 import Dropdown from '../Components/Dropdown'
+import MultiSelect from '../Components/MultiSelect'
 import PageNav from '../Components/PageNav'
 import SegmentedControl from '../Components/SegmentedControl'
 import Spacer from '../Components/Spacer'
@@ -33,6 +34,12 @@ import {
     GENDERS,
     HEAD_SIZES,
     HEIGHT_ESTIMATE_NOTE,
+    NO_FILTERS,
+    bodyPassesFilters,
+    describeFilters,
+    filtersActive,
+    materialLabel,
+    materialsIn,
     PRIORITIES_BY_GENDER,
     PROPORTIONS,
     compareBodies,
@@ -120,6 +127,7 @@ export default function Index() {
 
     const {
         gender, setGender, unit, changeUnit, roster, setRoster, active, setActive, scene, setScene,
+        filters, setFilters,
     } = useWorkspace()
     const [expanded, setExpanded] = useState({})
     const [showGlossary, setShowGlossary] = useState(false)
@@ -177,10 +185,12 @@ export default function Index() {
                 : PRIORITIES_BY_GENDER[gender][0]
             const o = {
                 workingScale: e.workingScale, priority: pri, sort: e.sort,
-                count: null, gender, headSize: e.headSize, bodies: BODIES,
+                count: null, gender, headSize: e.headSize, bodies: BODIES, filters,
             }
             sheets.push({
                 character: c, opts: o, outcome: compareBodies(c, o), limit: PRINTED_RESULTS,
+                plannedHidden: plannedIsHidden(e.plannedBody),
+                filterNote: describeFilters(filters),
                 planned: e.plannedBody, plannedName: e.plannedBody ? bodyName(e.plannedBody) : null,
             })
         }
@@ -335,7 +345,7 @@ export default function Index() {
     const ready = needed.every((k) => character[k])
     const opts = {
         workingScale, priority: activePriority, sort, count: null, gender, headSize, bodies: BODIES,
-        plannedBody: entry.plannedBody,
+        plannedBody: entry.plannedBody, filters,
     }
 
     // "Plan to buy": one body per character, press again to cancel.
@@ -344,7 +354,7 @@ export default function Index() {
     const bodyName = (code) => BODIES.find((b) => b.code === code)?.name ?? code
     const outcome = useMemo(
         () => (ready ? compareBodies(character, opts) : null),
-        [character, workingScale, activePriority, sort, gender, headSize, ready]
+        [character, workingScale, activePriority, sort, gender, headSize, ready, filters]
     )
 
     const onExport = async () => {
@@ -390,6 +400,21 @@ export default function Index() {
         isFocus(scene, entry) &&
         scene.source?.bodyName === r.body.name &&
         scene.scaleText.trim() === r.closest.name
+
+    // ---- filters ----
+    const pool = BODIES.filter((b) => b.gender === gender)
+    const makerOptions = [...new Set(pool.map((b) => b.manufacturer))]
+        .sort((a, b) => a.localeCompare(b))
+        .map((m) => ({ value: m, label: `${m} (${pool.filter((b) => b.manufacturer === m).length})`, short: m }))
+    const materialOptions = [
+        { value: 'all', label: 'All' },
+        ...materialsIn(pool).map((m) => ({ value: m, label: materialLabel(m) })),
+    ]
+    // A planned body the filters hide: said out loud, not silently gone.
+    function plannedIsHidden(code) {
+        const b = code ? BODIES.find((x) => x.code === code) : null
+        return !!b && !bodyPassesFilters(b, filters)
+    }
 
     const scaleLabel = scaleName(workingScale)
     const isSixth = workingScale === 6
@@ -689,12 +714,59 @@ export default function Index() {
 
                         {/* ---------------- results ---------------- */}
                         <ThemedText style={styles.h2}>Results</ThemedText>
+
+                        {/* One setting for every character, like units. Filtering only
+                            hides cards - the order of what is left never changes. */}
+                        <Spacer height={12} />
+                        <View style={styles.fieldRow}>
+                            <View>
+                                <ThemedText style={[styles.label, { color: theme.muted }]}>Manufacturer</ThemedText>
+                                <MultiSelect
+                                    options={makerOptions}
+                                    values={filters.makers}
+                                    onChange={(makers) => setFilters((f) => ({ ...f, makers }))}
+                                    placeholder="All manufacturers"
+                                    width={260}
+                                />
+                            </View>
+                            <View>
+                                <ThemedText style={[styles.label, { color: theme.muted }]}>Material</ThemedText>
+                                <SegmentedControl
+                                    options={materialOptions}
+                                    value={filters.material ?? 'all'}
+                                    onChange={(v) => setFilters((f) => ({ ...f, material: v === 'all' ? null : v }))}
+                                />
+                            </View>
+                            {filtersActive(filters) ? (
+                                <Pressable onPress={() => setFilters(NO_FILTERS)} accessibilityRole="button" hitSlop={8}>
+                                    <ThemedText style={[styles.clearFilters, { color: Colors.primary }]}>Clear filters</ThemedText>
+                                </Pressable>
+                            ) : null}
+                        </View>
+
                         <ThemedText style={[styles.sub, { color: theme.muted }]}>
-                            {outcome.results.length}{SECTION_OPTIONS.length > 1 ? ' ' + gender.toLowerCase() : ''} result
-                            {outcome.results.length === 1 ? '' : 's'} based on the data
+                            {outcome.filtered ? `${outcome.results.length} of ${outcome.total}` : outcome.results.length}
+                            {SECTION_OPTIONS.length > 1 ? ' ' + gender.toLowerCase() : ''} result
+                            {(outcome.filtered ? outcome.total : outcome.results.length) === 1 ? '' : 's'} based on the data
                             you provided, compared at {scaleLabel} and sorted by{' '}
-                            {cap(sort)} difference in {cap(activePriority)}.
+                            {cap(sort)} difference in {cap(activePriority)}
+                            {outcome.filtered ? ` - showing ${describeFilters(filters)} only.` : '.'}
                         </ThemedText>
+                        {entry.plannedBody && plannedIsHidden(entry.plannedBody) ? (
+                            <ThemedText style={[styles.sub, { color: Colors.primary, fontWeight: '700' }]}>
+                                {name.trim() || 'This character'}'s planned body, {bodyName(entry.plannedBody)}, is hidden by these filters.
+                            </ThemedText>
+                        ) : null}
+                        {outcome.filtered && !outcome.results.length ? (
+                            <>
+                                <Spacer height={12} />
+                                <ThemedCard>
+                                    <ThemedText style={{ color: theme.muted }}>
+                                        No bodies match these filters. Clear them to see all {outcome.total}.
+                                    </ThemedText>
+                                </ThemedCard>
+                            </>
+                        ) : null}
 
                         <Spacer height={16} />
 
@@ -818,6 +890,7 @@ const styles = StyleSheet.create({
     chipTextOn: { color: '#ffffff' },
     chipX: { fontSize: 13, fontWeight: '700' },
     chipBody: { fontSize: 13, fontWeight: '700' },
+    clearFilters: { fontSize: 14, fontWeight: '700', paddingBottom: 12 },
 
     equivalent: { fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'], marginTop: 2 },
 

@@ -42,7 +42,8 @@ const src = [
             MALE_CATALOGUE, HEAD_SIZES, DEFAULT_HEAD_SIZE, PROPORTIONS,
             toMM, fromMM, parseScale, describeScale, scaledMM, itemHasContent,
             MAX_ITEMS_PER_GROUP, sceneToCsv, sceneFromCsv, sceneFileName,
-            HEIGHT_ESTIMATE_NOTE, rosterTemplateCsv, ROSTER_EXAMPLE_NAME, scalePercentDifference }`,
+            HEIGHT_ESTIMATE_NOTE, rosterTemplateCsv, ROSTER_EXAMPLE_NAME, scalePercentDifference,
+            bodyPassesFilters, filtersActive, describeFilters, materialLabel, materialsIn, NO_FILTERS }`,
 ].join('\n')
 
 const api = new Function('BODIES', 'console', src)(bodies, console)
@@ -323,7 +324,7 @@ const csvLabels = [...new Set(parseCsv(csv).flat())]
   // the character's own name, the measurement names used as inline keys, and
   // the sort summary sentence
   .filter(l => ![example.name, 'Bust', 'Waist', 'Hips', 'Height',
-                 'Least difference in Bust', api.HEIGHT_ESTIMATE_NOTE].includes(l))
+                 'Least difference in Bust', api.HEIGHT_ESTIMATE_NOTE, 'All'].includes(l))
 
 const unknown = csvLabels.filter(l => {
   const base = normalise(l)
@@ -800,6 +801,31 @@ const s07cPct = (() => {
   return { viaScale: r2(api.scalePercentDifference(r.closest.divisor, 6)), viaBust: r2((r.deltas.bust / r.scaled.bust) * 100) }
 })()
 check('it is the priority row\'s difference as a percentage', s07cPct.viaScale, s07cPct.viaBust)
+
+console.log('\nFilters')
+const base = { workingScale: 6, priority: 'bust', sort: 'least', gender: 'Female', bodies }
+const all = api.compareBodies(example, base)
+const tbl = api.compareBodies(example, { ...base, filters: { makers: ['TBLeague'], material: null } })
+check('no filters: nothing hidden', all.results.length, all.total)
+check('  and not marked filtered', all.filtered, false)
+check('TBLeague only', tbl.results.every(r => r.body.manufacturer === 'TBLeague'), true)
+check('  all of them', tbl.results.length, bodies.filter(b => b.gender === 'Female' && b.manufacturer === 'TBLeague').length)
+check('  total is still the full count', tbl.total, all.total)
+check('  order is unchanged - filtering never re-sorts',
+  tbl.results.map(r => r.body.code).join(), all.results.filter(r => r.body.manufacturer === 'TBLeague').map(r => r.body.code).join())
+const two = api.compareBodies(example, { ...base, filters: { makers: ['TBLeague', 'VeryCool'], material: 'Silicone' } })
+check('two makers and a material combine',
+  two.results.every(r => ['TBLeague', 'VeryCool'].includes(r.body.manufacturer) && r.body.material === 'Silicone'), true)
+check('Plastic reads Plastic/Jointed', api.materialLabel('Plastic'), 'Plastic/Jointed')
+check('materials in display order', api.materialsIn(bodies).join(), 'TPE,Silicone,Plastic')
+check('described for the page and sheet', api.describeFilters({ makers: ['TBLeague', 'VeryCool'], material: 'Plastic' }), 'TBLeague, VeryCool · Plastic/Jointed')
+check('nothing to describe when off', api.describeFilters(api.NO_FILTERS), null)
+const none = api.compareBodies(example, { ...base, filters: { makers: ['DAMToys'], material: 'Plastic' } })
+check('a combination nothing matches is empty, not an error', none.results.length, 0)
+const fRows = api.buildExportRows(example, { ...base, filters: { makers: ['TBLeague', 'VeryCool'], material: 'Plastic' } }, tbl)
+check('the CSV names the makers', (fRows.find(r => r[0] === 'Manufacturer Filter') || [])[1], 'TBLeague; VeryCool')
+check('  and the material', (fRows.find(r => r[0] === 'Material Filter') || [])[1], 'Plastic/Jointed')
+check('  and says All when off', (api.buildExportRows(example, base, all).find(r => r[0] === 'Manufacturer Filter') || [])[1], 'All')
 
 console.log('\nCharacter list')
 const cast = loadCharacters()

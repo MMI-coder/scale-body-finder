@@ -209,6 +209,46 @@ export function heightAnchor(body, headSize = null) {
  * @param opts.sort          'least' | 'greatest' difference in that measurement
  * @param opts.count         how many to return, or null for all
  */
+// ---------------------------------------------------------------------------
+// Filters
+// ---------------------------------------------------------------------------
+
+/**
+ * How a material reads on screen. Every plastic body in the catalogue is
+ * jointed, and Plastic/Jointed is the user's name for them.
+ */
+const MATERIAL_LABEL = { Plastic: 'Plastic/Jointed' }
+export const materialLabel = (m) => MATERIAL_LABEL[m] ?? m
+
+/** The order the material choices appear in; anything new goes after, A-Z. */
+const MATERIAL_ORDER = ['TPE', 'Silicone', 'Plastic']
+
+/** The materials present in a catalogue, in display order. */
+export function materialsIn(bodies) {
+  const all = [...new Set(bodies.map(b => b.material).filter(Boolean))]
+  const known = MATERIAL_ORDER.filter(m => all.includes(m))
+  return [...known, ...all.filter(m => !known.includes(m)).sort()]
+}
+
+/** No restriction. Manufacturers: any number, none = all. Material: one, null = all. */
+export const NO_FILTERS = { makers: [], material: null }
+
+export const filtersActive = (f) => !!(f && (f.makers?.length || f.material))
+
+export function bodyPassesFilters(body, f) {
+  if (!filtersActive(f)) return true
+  if (f.makers?.length && !f.makers.includes(body.manufacturer)) return false
+  if (f.material && body.material !== f.material) return false
+  return true
+}
+
+/** "TBLeague, VeryCool · Silicone", or null when nothing is filtered. */
+export function describeFilters(f) {
+  if (!filtersActive(f)) return null
+  return [f.makers?.length ? f.makers.join(', ') : null, f.material ? materialLabel(f.material) : null]
+    .filter(Boolean).join(' · ')
+}
+
 export function compareBodies(character, opts = {}) {
   const {
     workingScale = DEFAULT_WORKING_SCALE,
@@ -218,6 +258,7 @@ export function compareBodies(character, opts = {}) {
     gender = DEFAULT_GENDER,
     headSize = DEFAULT_HEAD_SIZE,
     bodies = BODIES,
+    filters = null,
   } = opts
 
   if (!PRIORITIES.includes(priority)) throw new Error(`bad priority: ${priority}`)
@@ -333,17 +374,24 @@ export function compareBodies(character, opts = {}) {
     return primary !== 0 ? primary : tie(a, b)
   })
 
+  // Filters hide bodies after ranking, so filtering never reorders what is
+  // left - the top filtered result is the best of those, not a re-sort.
+  // total is the unfiltered count, for "12 of 43".
+  const shown = filtersActive(filters) ? results.filter(r => bodyPassesFilters(r.body, filters)) : results
+
   return {
-    results: count ? results.slice(0, count) : results,
+    results: count ? shown.slice(0, count) : shown,
     scaled,
     considered: results.length,
+    total: results.length,
+    filtered: filtersActive(filters),
     excluded,
   }
 }
 
 /** Rows for the CSV export - mirrors what's on screen. */
 export function buildExportRows(character, opts, outcome) {
-  const { workingScale, priority, sort, gender = DEFAULT_GENDER, headSize = DEFAULT_HEAD_SIZE, plannedBody = null } = opts
+  const { workingScale, priority, sort, gender = DEFAULT_GENDER, headSize = DEFAULT_HEAD_SIZE, plannedBody = null, filters = null } = opts
   // The two files have different shapes because the two catalogues hold
   // different facts. Female carries Bust Piece, because a female export can now
   // contain modular WorldBox bodies alongside seamless ones. Male carries Build
@@ -367,6 +415,9 @@ export function buildExportRows(character, opts, outcome) {
     // file still sorts and sums; the note says what they are.
     ['Head Sculpt', `${headSize}mm`],
     ['Planned Body', plannedBody || ''],
+    // A filtered file says so, so it is never mistaken for the full list.
+    ['Manufacturer Filter', filters?.makers?.length ? filters.makers.join('; ') : 'All'],
+    ['Material Filter', filters?.material ? materialLabel(filters.material) : 'All'],
     ['Height Note', HEIGHT_ESTIMATE_NOTE],
     [],
     ['Character Measurements (1:1)', 'Height', mm(character.height), 'Bust', mm(character.bust), 'Waist', mm(character.waist), 'Hips', mm(character.hips)],

@@ -68,10 +68,12 @@ export function printResults(sheets, fmt) {
       <p class="sub">
         ${esc(scaleName(s.opts.workingScale))} · ${esc(s.opts.headSize)}mm sculpt ·
         sorted by ${esc(cap(s.opts.sort))} difference in ${esc(cap(s.opts.priority))} ·
-        top ${s.limit} of ${s.outcome.results.length}
+        top ${s.limit} of ${s.outcome.results.length}${s.outcome.filtered ? ' (of ' + s.outcome.total + ' unfiltered)' : ''}
       </p>
+      ${s.filterNote ? `<p class="sub"><strong>Filtered: ${esc(s.filterNote)} only</strong></p>` : ''}
       ${s.planned ? `<p class="sub"><strong>Planned body: ${esc(s.plannedName || s.planned)}</strong>${
-        s.outcome.results.slice(0, s.limit).some((r) => r.body.code === s.planned) ? '' : ' (not in the top ' + s.limit + ' below)'
+        s.plannedHidden ? ' (hidden by the filters)'
+          : s.outcome.results.slice(0, s.limit).some((r) => r.body.code === s.planned) ? '' : ' (not in the top ' + s.limit + ' below)'
       }</p>` : ''}
       <p class="sub">
         Character at 1:1 — Height ${esc(mm(c.height, unit))}${esc(unit)},

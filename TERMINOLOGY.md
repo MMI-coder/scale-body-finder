@@ -140,6 +140,14 @@ Jointed body heights are static, and based on a standardized 3D printed head scu
 *Currently:* a named set of items on the Scene page - Kitchen, Weapons, Accessories. Up to ten items each, as many groups as needed.
 **Definition:**
 
+### Manufacturer Filter
+*Currently:* above the results. Pick any number of manufacturers to see only their bodies; none picked shows them all. One setting for every character. Hides cards only - never reorders. The printed sheet and results CSV follow it and say so.
+**Definition:**
+
+### Material Filter
+*Currently:* above the results, next to the manufacturer filter. All, TPE, Silicone or Plastic/Jointed - one at a time. Same rules as the manufacturer filter.
+**Definition:**
+
 ### Planned Body
 *Currently:* the body a character is planned for - "Plan to buy" on its card, which then reads "Planned for Kasumi". One per character, press again to cancel. Marked on the card (even collapsed), on the character's roster chip, on the printed sheet and in the results CSV, and saved in the roster file. Highlights only - it never changes the order of the results. Separate from Use for Scene.
 **Definition:**

@@ -17,7 +17,7 @@
 
 import { useCallback, useSyncExternalStore } from 'react'
 
-import { DEFAULT_GENDER, DEFAULT_HEAD_SIZE, PROPORTIONS } from '../utils/matching'
+import { DEFAULT_GENDER, DEFAULT_HEAD_SIZE, NO_FILTERS, PROPORTIONS } from '../utils/matching'
 import { DEFAULT_UNIT, DEFAULT_WORKING_SCALE, fromMM, toMM } from '../utils/scaleUtils'
 
 const emptyValues = {
@@ -114,6 +114,9 @@ const values = {
     roster: [blankEntry()],
     active: 0,
     scene: blankScene(),
+    // Manufacturer and material filters. One setting for the session, like
+    // units - which brands you buy is about you, not about a character.
+    filters: NO_FILTERS,
 }
 const listeners = new Set()
 const subscribe = (fn) => {
@@ -146,6 +149,7 @@ export function useWorkspace() {
     const [roster, setRoster] = useStored('roster')
     const [active, setActive] = useStored('active')
     const [scene, setScene] = useStored('scene')
+    const [filters, setFilters] = useStored('filters')
 
     /**
      * Switching units rewrites what's in the boxes, so the measurement itself
@@ -180,5 +184,6 @@ export function useWorkspace() {
         roster, setRoster,
         active, setActive,
         scene, setScene,
+        filters, setFilters,
     }
 }
