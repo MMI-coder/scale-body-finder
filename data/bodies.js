@@ -41,6 +41,7 @@ const IMAGES = {
   "TBLeague SR-CD01.jpg": require("../images/TBLeague SR-CD01.jpg"),
   "TBLeague SR-DD01.jpg": require("../images/TBLeague SR-DD01.jpg"),
   "TBLeague SR-ED01.jpg": require("../images/TBLeague SR-ED01.jpg"),
+  "TBLeague SR-HD01.jpg": require("../images/TBLeague SR-HD01.jpg"),
   "TBLeague TB-DF01.jpg": require("../images/TBLeague TB-DF01.jpg"),
   "TrickyMan DT02.jpg": require("../images/TrickyMan DT02.jpg"),
   "TrickyMan DT06.jpg": require("../images/TrickyMan DT06.jpg"),
@@ -2163,6 +2164,56 @@ export const BODIES = [
     },
     "imageW": 1440,
     "imageH": 1800
+  },
+  {
+    "code": "SR-HD01",
+    "name": "SR-HD01",
+    "manufacturer": "TBLeague",
+    "material": "Silicone",
+    "gender": "Female",
+    "bodyType": "Seamless",
+    "build": null,
+    "bustPiece": null,
+    "pegMin": null,
+    "pegMax": null,
+    "pegMfr": 265,
+    "head": null,
+    "heightMin": null,
+    "heightMax": null,
+    "bust": 135,
+    "underbust": null,
+    "waist": 87,
+    "hips": 150,
+    "breastHeight": 18,
+    "breastWidth": 20.96,
+    "breastDepth": null,
+    "waistWidth": null,
+    "hipWidth": null,
+    "shoulder": 54,
+    "arm": null,
+    "inseam": null,
+    "feet": "Removable",
+    "image": "TBLeague SR-HD01.jpg",
+    "notes": null,
+    "headSize": 38,
+    "heightSource": "derived",
+    "pegSource": "manufacturer",
+    "heightsByHead": {
+      "38": {
+        "min": 279,
+        "max": 279
+      },
+      "37.5": {
+        "min": 278.5,
+        "max": 278.5
+      },
+      "38.5": {
+        "min": 279.5,
+        "max": 279.5
+      }
+    },
+    "imageW": 1200,
+    "imageH": 1600
   }
 ]
 
