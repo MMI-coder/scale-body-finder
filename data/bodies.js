@@ -2176,7 +2176,7 @@ export const BODIES = [
     "bustPiece": null,
     "pegMin": null,
     "pegMax": null,
-    "pegMfr": 265,
+    "pegMfr": 257,
     "head": null,
     "heightMin": null,
     "heightMax": null,
@@ -2194,22 +2194,22 @@ export const BODIES = [
     "inseam": null,
     "feet": "Removable",
     "image": "TBLeague SR-HD01.jpg",
-    "notes": null,
+    "notes": "Likely suits the 37.5mm head sculpt.",
     "headSize": 38,
     "heightSource": "derived",
     "pegSource": "manufacturer",
     "heightsByHead": {
       "38": {
-        "min": 279,
-        "max": 279
+        "min": 271,
+        "max": 271
       },
       "37.5": {
-        "min": 278.5,
-        "max": 278.5
+        "min": 270.5,
+        "max": 270.5
       },
       "38.5": {
-        "min": 279.5,
-        "max": 279.5
+        "min": 271.5,
+        "max": 271.5
       }
     },
     "imageW": 1200,
