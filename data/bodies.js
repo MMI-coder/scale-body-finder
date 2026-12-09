@@ -21,6 +21,7 @@ export const BODY_TYPES = ["Seamless","Jointed"]
 const IMAGES = {
   "86Toys 86-TS01-A.jpg": require("../images/86Toys 86-TS01-A.jpg"),
   "DAMToys FSSB-01.jpg": require("../images/DAMToys FSSB-01.jpg"),
+  "I8-FB-002A.jpg": require("../images/I8-FB-002A.jpg"),
   "Longshan LSJS-TS01.jpg": require("../images/Longshan LSJS-TS01.jpg"),
   "MJ-AF01.jpg": require("../images/MJ-AF01.jpg"),
   "N-1A.jpg": require("../images/N-1A.jpg"),
@@ -2214,6 +2215,56 @@ export const BODIES = [
     },
     "imageW": 1200,
     "imageH": 1600
+  },
+  {
+    "code": "I8-FB-002A",
+    "name": "I8-FB-002A",
+    "manufacturer": "i8Toys",
+    "material": "Silicone",
+    "gender": "Female",
+    "bodyType": "Seamless",
+    "build": null,
+    "bustPiece": null,
+    "pegMin": null,
+    "pegMax": 270,
+    "pegMfr": null,
+    "head": null,
+    "heightMin": null,
+    "heightMax": null,
+    "bust": 146,
+    "underbust": 105,
+    "waist": 90,
+    "hips": 165,
+    "breastHeight": 22,
+    "breastWidth": 21,
+    "breastDepth": 19,
+    "waistWidth": 30,
+    "hipWidth": 60,
+    "shoulder": 54,
+    "arm": null,
+    "inseam": null,
+    "feet": "Removable",
+    "image": "I8-FB-002A.jpg",
+    "notes": "Neck peg measured by hand at 270mm as shipped; the fully compressed end is not measured yet.",
+    "headSize": 38,
+    "heightSource": "derived",
+    "pegSource": "measured",
+    "heightsByHead": {
+      "38": {
+        "min": 284,
+        "max": 284
+      },
+      "37.5": {
+        "min": 283.5,
+        "max": 283.5
+      },
+      "38.5": {
+        "min": 284.5,
+        "max": 284.5
+      }
+    },
+    "imageW": 1200,
+    "imageH": 1800
   }
 ]
 

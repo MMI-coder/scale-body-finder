@@ -318,7 +318,9 @@ rows.slice(1).forEach((r, i) => {
   //   measured      - the owner measured the peg (Head Used names the sculpt
   //                   they used), so the height is a range: hip travel
   //   derived       - only the manufacturer's peg is known. Same allowance, on
-  //                   one number: the published peg is the tallest setting
+  //                   one number: the published peg is the tallest setting.
+  //                   Also a peg the owner measured bare, with no head named:
+  //                   one end gives one figure, both ends give the range
   //   manufacturer  - Head Used reads Manufacturer; their figure, untouched
   // Every one of them carries the estimate asterisk on screen.
   if (body.gender === 'Male') {
@@ -379,6 +381,14 @@ rows.slice(1).forEach((r, i) => {
     // their head, height always comes from the peg. This is how 86-TS01-A
     // carried a stray 280 for two months.
     problems.push(`${code}: has a Height with Head but Head Used isn't Manufacturer - heights come from the neck peg; clear them, or set Head Used to Manufacturer if it really is their figure`)
+  } else if (body.pegMin != null || body.pegMax != null) {
+    // Measured by hand, but with no head on it. Same allowance as everything
+    // else; a single measurement stands in for both ends until the other one
+    // is known. I8-FB-002A arrived like this: 270mm, as shipped.
+    body.heightSource = 'derived'
+    body.pegSource = 'measured'
+    body.headSize = 38
+    body.heightsByHead = heightsByHead(body.pegMin ?? body.pegMax, body.pegMax ?? body.pegMin)
   } else if (body.pegMfr != null) {
     body.heightSource = 'derived'
     body.pegSource = 'manufacturer'
