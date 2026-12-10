@@ -2225,7 +2225,7 @@ export const BODIES = [
     "bodyType": "Seamless",
     "build": null,
     "bustPiece": null,
-    "pegMin": null,
+    "pegMin": 265,
     "pegMax": 270,
     "pegMfr": null,
     "head": null,
@@ -2245,21 +2245,21 @@ export const BODIES = [
     "inseam": null,
     "feet": "Removable",
     "image": "I8-FB-002A.jpg",
-    "notes": "Neck peg measured by hand at 270mm as shipped; the fully compressed end is not measured yet.",
+    "notes": null,
     "headSize": 38,
     "heightSource": "derived",
     "pegSource": "measured",
     "heightsByHead": {
       "38": {
-        "min": 284,
+        "min": 279,
         "max": 284
       },
       "37.5": {
-        "min": 283.5,
+        "min": 278.5,
         "max": 283.5
       },
       "38.5": {
-        "min": 284.5,
+        "min": 279.5,
         "max": 284.5
       }
     },
