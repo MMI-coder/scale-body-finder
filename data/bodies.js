@@ -1108,22 +1108,22 @@ export const BODIES = [
     "bodyType": "Seamless",
     "build": null,
     "bustPiece": null,
-    "pegMin": null,
-    "pegMax": null,
+    "pegMin": 271,
+    "pegMax": 274,
     "pegMfr": 260,
     "head": null,
     "heightMin": null,
     "heightMax": null,
-    "bust": 150,
-    "underbust": null,
-    "waist": 80,
-    "hips": 145,
-    "breastHeight": null,
-    "breastWidth": null,
-    "breastDepth": null,
-    "waistWidth": null,
-    "hipWidth": null,
-    "shoulder": 55,
+    "bust": 155,
+    "underbust": 92,
+    "waist": 85,
+    "hips": 150,
+    "breastHeight": 28,
+    "breastWidth": 24,
+    "breastDepth": 22,
+    "waistWidth": 26,
+    "hipWidth": 54,
+    "shoulder": 53,
     "arm": 90,
     "inseam": 150,
     "feet": "Removable",
@@ -1131,19 +1131,19 @@ export const BODIES = [
     "notes": "This is a detachable foot version of the VCD-06",
     "headSize": 38,
     "heightSource": "derived",
-    "pegSource": "manufacturer",
+    "pegSource": "measured",
     "heightsByHead": {
       "38": {
-        "min": 274,
-        "max": 274
+        "min": 285,
+        "max": 288
       },
       "37.5": {
-        "min": 273.5,
-        "max": 273.5
+        "min": 284.5,
+        "max": 287.5
       },
       "38.5": {
-        "min": 274.5,
-        "max": 274.5
+        "min": 285.5,
+        "max": 288.5
       }
     },
     "imageW": 2998,
