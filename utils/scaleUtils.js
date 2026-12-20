@@ -185,9 +185,8 @@ export function realWorldEquivalent(divisor) {
  *
  * On a body card, `divisor` is the body's Actual Body Scale and `against` is
  * the scale chosen in the Scale Reference Selector. Actual Body Scale comes
- * from the bust, so this is the Bust row's difference as a percentage - the same
- * fact the card already shows, in a form that reads at a glance and compares
- * across cards. The order of the results is height's business, not this one's.
+ * from height, so this is the Height row's difference as a percentage - the
+ * same number the results are ordered on, in a form that reads at a glance.
  */
 export function scalePercentDifference(divisor, against) {
   if (!Number.isFinite(divisor) || !Number.isFinite(against) || divisor <= 0 || against <= 0) return null

@@ -29,7 +29,7 @@ export const BUST_PIECE_INFO =
     'This body is modular - the chest is a separate part, and the manufacturer sells several. ' +
     'The card opens on the piece closest to your character, and you can switch between the ' +
     'others to see what each one would measure. Switching only changes the Bust row: the results ' +
-    'stay in the order they were found, and Actual Body Scale stays on the closest piece.'
+    'stay in the order they were found, and Actual Body Scale, which comes from height, does not move.'
 
 export const HEIGHT_INFO =
     'For reference purposes only. Height is measured by hand using a shoeless body and a ' +
@@ -87,7 +87,7 @@ const BodyCard = ({ result, unit, expanded, onToggle, onUseForScene, inScene, pl
     const { width, height: winH } = useWindowDimensions()
     const [lightbox, setLightbox] = useState(false)
 
-    const { body, scaled, deltas, heightRange, heightUsed, closest, scaleBasis, bustOptions } = result
+    const { body, scaled, deltas, heightRange, heightUsed, closest, bustOptions } = result
 
     // Shape, as against the size the table above measures. Shown whenever the
     // body has any of them - a body's own figure is worth seeing even with
@@ -215,7 +215,7 @@ const BodyCard = ({ result, unit, expanded, onToggle, onUseForScene, inScene, pl
                         </ThemedText>
                         {closest ? (
                             <ThemedText style={[styles.scaleLabel, { color: theme.muted }]}>
-                                Scale Multiplier ×{closest.multiplier.toFixed(5)} · from {labels[scaleBasis]}
+                                Scale Multiplier ×{closest.multiplier.toFixed(5)} · from Height
                             </ThemedText>
                         ) : null}
                         {/* The same readout as under the Scale Reference Selector, at this

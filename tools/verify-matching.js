@@ -38,7 +38,7 @@ const src = [
             WORKING_SCALES, DEFAULT_WORKING_SCALE, SCORED,
             parseScaleName, parseCsv, rosterToCsv, rosterFromCsv, ROSTER_HEADERS,
             BODY_TYPES, GENDERS, DEFAULT_GENDER, pickBustPiece,
-            exportFileName, SCALE_BASIS,
+            exportFileName,
             MALE_CATALOGUE, HEAD_SIZES, DEFAULT_HEAD_SIZE, PROPORTIONS,
             toMM, fromMM, parseScale, describeScale, scaledMM, itemHasContent,
             MAX_ITEMS_PER_GROUP, sceneToCsv, sceneFromCsv, sceneFileName,
@@ -219,14 +219,19 @@ const at274 = run({ workingScale: 5.8125 }).results.filter(r => r.heightUsed ===
 check('there are real ties to break', at274.length > 1, true)
 check('  and the S07C leads the ones at 274 for Kasumi', at274[0], 'S07C')
 
-console.log('\nActual Body Scale stays on bust, whatever the order')
+console.log('\nActual Body Scale follows height')
+const s07cScale = (over) => run(over).results.find(r => r.body.code === 'S07C').closest
 for (const scale of [5, 5.8125, 6, 7]) {
-  check(`Kasumi on the S07C, chosen scale ${api.scaleName(scale)}`,
-    run({ workingScale: scale }).results.find(r => r.body.code === 'S07C').closest.name, '1:5 13/16')
+  check(`Kasumi on the S07C, chosen scale ${api.scaleName(scale)}: 1580 / 274`,
+    s07cScale({ workingScale: scale }).name, '1:5 49/64')
 }
-check('the sculpt does not move it either',
-  run({ headSize: 38.5 }).results.find(r => r.body.code === 'S07C').closest.name, '1:5 13/16')
-check('the result says what it came from', run().results[0].scaleBasis, 'bust')
+check('  from the shortest of its 274-280, not the tallest',
+  r2(s07cScale().divisor), r2(1580 / 274))
+check('the sculpt moves it, because it moves the height',
+  [37.5, 38, 38.5].map(h => r2(s07cScale({ headSize: h }).divisor)).join(),
+  [273.5, 274, 274.5].map(h => r2(1580 / h)).join())
+check('a fixed height: SR-ED01 is 1580 / 271',
+  r2(run().results.find(r => r.body.code === 'SR-ED01').closest.divisor), r2(1580 / 271))
 
 console.log('\nA body with no height cannot be placed, and says why')
 // Since every body without a manufacturer head now gets peg + 14, the real
@@ -277,8 +282,8 @@ console.log('\nResult counts and closest scale')
 check('every female body when count is null', out6.results.length, FEMALE)
 check('3 when asked for 3',
   api.compareBodies(example, { workingScale: 6, count: 3, bodies }).results.length, 3)
-check('S07C closest scale on bust', s07c.closest.name, '1:6 1/64')
-check('S24A closest scale on bust', s24a.closest.name, '1:6 49/64')
+check('S07C closest scale: 1650 / 274', s07c.closest.name, api.scaleName(1650 / 274))
+check('S24A closest scale: 1650 / 259', s24a.closest.name, api.scaleName(1650 / 259))
 check('closest scale is reference only - both compared at 1:6',
   s07c.scaled.bust === s24a.scaled.bust, true)
 
@@ -380,7 +385,6 @@ check('  so only one catalogue is offered', api.GENDERS.join(','), 'Female')
 check('  and the engine still knows how to search a male one',
   api.compareBodies({ name: 'x', height: 1830 },
     { workingScale: 6, gender: 'Male', bodies: maleSet }).results.length, 4)
-check('  with its scale basis intact', api.SCALE_BASIS.Male, 'height')
 check('female is the default', api.DEFAULT_GENDER, 'Female')
 check('every female body is returned together', femaleOut.results.length, FEMALE)
 check('  seamless among them', femaleOut.results.filter(r => r.body.bodyType === 'Seamless').length, SEAMLESS)
@@ -410,11 +414,11 @@ check('pickBustPiece leaves a fixed-bust body alone',
   api.pickBustPiece(byCode.S07C, 165).piece, null)
 check('  and returns its own measurement', api.pickBustPiece(byCode.S07C, 165).bust, 153)
 
-console.log('\nJointed: Actual Body Scale is built from the fitted piece')
-// 990 / 155 must be the number used - not the A-cup or the G-cup. The card lets
-// you look at those; the scale stays on the piece the engine fitted.
-check('AT-201 closest scale on bust', at201.closest.name, api.scaleName(990 / 155))
-check('  which is the E-cup, not the A-cup', at201.closest.name === api.scaleName(990 / 128), false)
+console.log('\nJointed: Actual Body Scale comes from height, not the chest piece')
+check('AT-201 closest scale: 1500 / 262', at201.closest.name, api.scaleName(1500 / 262))
+check('  the same whichever piece is fitted',
+  [800, 990, 1150].every(bust => api.compareBodies({ ...HONOKA, bust }, { workingScale: 6, gender: 'Female' })
+    .results.find(r => r.body.code === 'AT-201').closest.name === at201.closest.name), true)
 
 console.log('\nJointed: mixed in with everything else')
 const byWaist = api.compareBodies(HONOKA, { workingScale: 6, gender: 'Female' })
@@ -520,8 +524,6 @@ check('  because a measured height is a point, not a window',
   r2(maleOut.results.find(r => r.body.code === 'M-MEAS').deltas.height), 3)
 
 console.log('\nMale: the parked catalogue keeps its own height model')
-check('its Actual Body Scale comes from height', api.SCALE_BASIS.Male, 'height')
-check('  and the female one from bust', api.SCALE_BASIS.Female, 'bust')
 check('a male window is still posed to the target, not counted at its shortest',
   maleOut.results.find(r => r.body.code === 'M-SEAM').heightUsed, 305)
 
@@ -822,9 +824,9 @@ check('no scale, no figure', api.scalePercentDifference(null, 6), null)
 const s07cPct = (() => {
   const out = api.compareBodies(example, { workingScale: 6, sort: 'least', bodies })
   const r = out.results.find(x => x.body.code === 'S07C')
-  return { viaScale: r2(api.scalePercentDifference(r.closest.divisor, 6)), viaBust: r2((r.deltas.bust / r.scaled.bust) * 100) }
+  return { viaScale: r2(api.scalePercentDifference(r.closest.divisor, 6)), viaHeight: r2((r.deltas.height / r.scaled.height) * 100) }
 })()
-check('it is the Bust row\'s difference as a percentage', s07cPct.viaScale, s07cPct.viaBust)
+check('it is the Height row\'s difference as a percentage', s07cPct.viaScale, s07cPct.viaHeight)
 
 console.log('\nFilters')
 const base = { workingScale: 6, sort: 'least', gender: 'Female', bodies }

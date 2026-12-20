@@ -347,9 +347,10 @@ export default function Index() {
      * "Use for scene": copy this body's Actual Body Scale into the scene, and
      * make this character the one the scene is about.
      *
-     * A copy, not a link. Actual Body Scale is the character's bust over the
-     * body's, so it moves if you edit the character - and trying a different
-     * number just to have a look should not resize every prop in the scene.
+     * A copy, not a link. Actual Body Scale is the character's height over the
+     * body's, so it moves with the head sculpt and with any edit to the
+     * character - and trying one just to have a look should not resize every
+     * prop in the scene.
      * The scene field stays editable afterwards.
      */
     const chooseForScene = (r) => {
@@ -363,14 +364,15 @@ export default function Index() {
                 scaleText: r.closest.name,
                 bodyName: r.body.name,
                 characterName: name.trim() || `Character ${active + 1}`,
-                measure: r.scaleBasis,
+                measure: 'height',
             },
         }))
     }
 
     // Lit only while the scene still holds exactly what this card would give
-    // it - same character, same body, same scale. Edit the character's bust and
-    // the card's scale moves, so it stops claiming to be the scene's.
+    // it - same character, same body, same scale. Change the sculpt or the
+    // character's height and the card's scale moves, so it stops claiming to be
+    // the scene's.
     const isSceneScale = (r) =>
         !!r.closest &&
         isFocus(scene, entry) &&

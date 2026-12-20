@@ -58,7 +58,7 @@ These are the ones a user meets on a data card or a control and can't guess.
 **Definition:** Defaults to 1:6th scale. The selector allows the user to quickly see their character's scaled measurements at various scales.
 
 ### Actual Body Scale
-*Currently:* the scale at which this body's bust would match your character exactly. Reference only; it doesn't affect results, which are ordered by height.
+*Currently:* the scale at which this body's height, with the chosen head sculpt, would match your character's exactly. For a body with a range, its shortest height. The same height the results are ordered on, so it moves with the head sculpt.
 **Definition:** The actual scale your character fits into. This is a direct comparison of the measurements from the Scale Reference Selector to the real world measurements of the body being viewed. It is intended to help creators know how they should size the clothing, accessories, props, and/or environments for their character that
 may benefit from being made to the same perceived scale as the character itself.
 

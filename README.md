@@ -12,14 +12,14 @@ Scale is an **output**, not an input. You don't shrink a character to 1:6 and
 hunt for something that fits — you ask what scale each body would have to be for
 it to fit, and report that.
 
-Bust is the anchor for that:
+Height is the anchor for that, with the head sculpt you choose:
 
 ```
-scale = character.bust / body.bust     // 1:5 13/16 for Kasumi on an S07C
+scale = character.height / body.height   // 1:5 49/64 for Kasumi on an S07C, 38mm sculpt
 ```
 
-At that scale the bust matches exactly by construction, and the other
-measurements are the test of whether it holds up.
+For a body with a height range that is its shortest. At that scale the height
+matches exactly, and the other measurements are the test of whether it holds up.
 
 **Results are ordered by height**: how close each body, with the head sculpt you
 choose, comes to the character at the scale you choose. A body with a height

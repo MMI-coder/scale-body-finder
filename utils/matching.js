@@ -12,9 +12,8 @@
  * and puts the real gap on screen.
  *
  * Results are ordered by height. "Closest scale" survives as a per-body readout,
- * shown as Actual Body Scale - the scale at which that body's bust would land
- * exactly. It's what you'd build props and clothing to. It doesn't decide the
- * order.
+ * shown as Actual Body Scale - the scale at which that body's height would land
+ * exactly on the character's. It's what you'd build props and clothing to.
  */
 
 import { BODIES } from '../data/bodies'
@@ -112,13 +111,13 @@ export const DEFAULT_HEAD_SIZE = 38
  * getting more from reading the comparisons on a card than from re-sorting the
  * list, so height took over the order and the priority went.
  *
- * Actual Body Scale is a separate question and needs a measurement of its own.
- * For female bodies that is bust, which is what it has been all along and what
- * the user's dioramas are already built to: Kasumi on an S07C is 1:5 13/16.
- * Male bodies are published with little but a height, so theirs comes from
- * that. (Male is parked; see parked/README.md.)
+ * Actual Body Scale comes from height too: the character's height over the
+ * body's shortest, with the chosen sculpt. For a day it stayed on bust, which is
+ * where it had always been; with the list ordered by height, the user found a
+ * scale from anything else "completely useless", and it now agrees with the
+ * order, the Height row and the percentage beside it. Kasumi on an S07C is
+ * 1:5 49/64 with the 38mm sculpt.
  */
-export const SCALE_BASIS = { Female: 'bust', Male: 'height' }
 
 /** What counts toward overall fit, per catalogue. */
 export const SCORED_BY_GENDER = {
@@ -267,8 +266,6 @@ export function compareBodies(character, opts = {}) {
     filters = null,
   } = opts
 
-  const basis = SCALE_BASIS[gender] ?? 'bust'
-
   // Male heights keep the parked catalogue's own model: posed as near the
   // target as their window allows. Everyone else counts at their shortest.
   const heightOf = (body, target) => gender === 'Male'
@@ -317,13 +314,12 @@ export function compareBodies(character, opts = {}) {
       continue
     }
 
-    // Closest scale: where this body's basis measurement would land exactly.
-    // Reference only - it doesn't affect the comparison or the order.
-    const bodyBasis = basis === 'height' ? heightAnchor(body, headSize) : chosen.bust
-    const charBasis = character[basis]
+    // Closest scale: where this body's shortest height would land exactly on
+    // the character's. It follows the sculpt, the same as the height does.
+    const bodyHeight = heightAnchor(body, headSize)
     let closest = null
-    if (bodyBasis != null && charBasis) {
-      const divisor = charBasis / bodyBasis
+    if (bodyHeight != null && character.height) {
+      const divisor = character.height / bodyHeight
       closest = {
         divisor,
         snapped: snapDivisor(divisor),
@@ -335,7 +331,6 @@ export function compareBodies(character, opts = {}) {
 
     results.push({
       body,
-      scaleBasis: basis,                        // what Actual Body Scale came from
       workingScale,
       scaled,                                   // character at the working scale
       deltas,                                   // body minus that, per measurement
