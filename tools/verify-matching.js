@@ -35,10 +35,10 @@ const src = [
   strip(fs.readFileSync(path.join(ROOT, 'utils', 'scene.js'), 'utf8')),
   `return { compareBodies, scaleCharacter, atSixth, heightRange, heightAgainst, heightAnchor,
             scaleName, snapDivisor, scaleInRange, buildExportRows, rowsToCsv,
-            WORKING_SCALES, DEFAULT_WORKING_SCALE, PRIORITIES, SCORED,
+            WORKING_SCALES, DEFAULT_WORKING_SCALE, SCORED,
             parseScaleName, parseCsv, rosterToCsv, rosterFromCsv, ROSTER_HEADERS,
             BODY_TYPES, GENDERS, DEFAULT_GENDER, pickBustPiece,
-            exportFileName, PRIORITIES_BY_GENDER, heightRange,
+            exportFileName, SCALE_BASIS,
             MALE_CATALOGUE, HEAD_SIZES, DEFAULT_HEAD_SIZE, PROPORTIONS,
             toMM, fromMM, parseScale, describeScale, scaledMM, itemHasContent,
             MAX_ITEMS_PER_GROUP, sceneToCsv, sceneFromCsv, sceneFileName,
@@ -119,7 +119,7 @@ check('waist', r2(at6.waist), 96.67)
 check('hips', r2(at6.hips), 145)
 
 console.log('\nComparing at 1:6 - the gap anchoring was hiding')
-const out6 = api.compareBodies(example, { workingScale: 6, priority: 'bust', sort: 'least', bodies })
+const out6 = api.compareBodies(example, { workingScale: 6, sort: 'least', bodies })
 const find = (o, code) => o.results.find(r => r.body.code === code)
 const s07c = find(out6, 'S07C')
 const s24a = find(out6, 'S24A')
@@ -137,7 +137,7 @@ check('S07C hips diff', r2(s07c.deltas.hips), -2)
 check('S24A bust diff', r2(s24a.deltas.bust), -17.33)
 check('S24A hips diff', r2(s24a.deltas.hips), -20)
 check('S24A is far worse than S07C', s24a.totalOff > s07c.totalOff * 5, true)
-check('nothing is forced to zero by the priority',
+check('nothing is forced to zero by the scale',
   out6.results.every(r => r.deltas.bust !== 0 || r.body.bust === at6.bust), true)
 
 // --- height range: inside the range is a match, not a near miss -------------
@@ -145,14 +145,13 @@ console.log('\nHeight range handling')
 const s07cRange = api.heightRange(byCode.S07C)
 check('S07C range low', s07cRange.min, 274)
 check('S07C range high', s07cRange.max, 280)
-check('target 275 sits inside it', api.heightAgainst(byCode.S07C, 275), 275)
-check('  so the diff is zero', r2(s07c.deltas.height), 0)
-check('target 270 is below it -> pinned to 274', api.heightAgainst(byCode.S07C, 270), 274)
-check('target 290 is above it -> pinned to 280', api.heightAgainst(byCode.S07C, 290), 280)
-check('S24A cannot reach 275, tops out at 264', api.heightAgainst(byCode.S24A, 275, 38), 264)
-check('  on the small sculpt it tops out lower still', api.heightAgainst(byCode.S24A, 275, 37.5), 263.5)
-check('  and the large one is half a mm over the 38', api.heightAgainst(byCode.S24A, 275, 38.5), 264.5)
-check('  so its height diff is -11', r2(s24a.deltas.height), -11)
+// The character wants 275, inside the S07C's 274-280. It still counts at 274.
+check('a range counts at its shortest', s07c.heightUsed, 274)
+check('  so the diff is measured from there', r2(s07c.deltas.height), -1)
+check('S24A is 259-264, so it counts at 259', s24a.heightUsed, 259)
+check('  and is 16 short', r2(s24a.deltas.height), -16)
+check('the shortest moves with the sculpt',
+  [37.5, 38, 38.5].map(h => api.heightAnchor(byCode.S24A, h)).join(), '258.5,259,259.5')
 // A height minimum that is filled in is taken at face value, whoever supplied
 // it, and becomes a range the body can be posed across. A blank one leaves the
 // body pinned to the single figure. The cell is the whole tell - nothing is
@@ -195,28 +194,41 @@ const tm = api.heightRange(byCode['DT06'])
 check('a published range survives', `${tm.min}-${tm.max}`, '290-295')
 
 // --- sorting ---------------------------------------------------------------
-console.log('\nSorting by difference in the chosen measurement')
-for (const priority of api.PRIORITIES) {
-  const asc = api.compareBodies(example, { workingScale: 6, priority, sort: 'least', bodies })
-  const desc = api.compareBodies(example, { workingScale: 6, priority, sort: 'greatest', bodies })
-  const key = r => (r.deltas[priority] == null ? Infinity : Math.abs(r.deltas[priority]))
-  const ascOk = asc.results.every((r, i, a) => i === 0 || key(a[i - 1]) <= key(r))
-  const descOk = desc.results.every((r, i, a) => i === 0 || key(a[i - 1]) >= key(r))
-  console.log(
-    `  ${priority.padEnd(6)} least -> ${asc.results[0].body.code.padEnd(8)}` +
-    `(${r2(key(asc.results[0]))}mm)   greatest -> ${desc.results[0].body.code.padEnd(8)}` +
-    `(${r2(key(desc.results[0]))}mm)`
-  )
-  check(`  ${priority} ascending is ordered`, ascOk, true)
-  check(`  ${priority} descending is ordered`, descOk, true)
-  // A body with no figure for the sorted measurement must not appear at either
-  // end of the list. It sorted first under "greatest" before this was fixed.
-  check(`  ${priority} never ranks a body that has no ${priority}`,
-    asc.results.every(r => r.deltas[priority] != null) &&
-    desc.results.every(r => r.deltas[priority] != null), true)
+console.log('\nResults are ordered by height')
+const KASUMI = { name: 'Kasumi', height: 1580, bust: 890, waist: 540, hips: 850 }
+const run = (over) => api.compareBodies(KASUMI, { workingScale: 6, sort: 'least', headSize: 38, bodies, ...over })
+const off = r => Math.round(Math.abs(r.deltas.height) * 100)
+const fit = r => ['bust', 'waist', 'hips'].reduce((n, k) => n + Math.abs(r.deltas[k]), 0)
+const inOrder = (list, ok) => list.every((r, i, a) => i === 0 || ok(a[i - 1], r))
+for (const [name, scale] of [['1:6', 6], ['1:5 13/16', 5.8125]]) {
+  const least = run({ workingScale: scale }).results
+  const greatest = run({ workingScale: scale, sort: 'greatest' }).results
+  console.log(`    Kasumi at ${name}: ${least.slice(0, 6).map(r => r.body.code + ' ' + r.heightUsed).join(', ')}`)
+  check(`${name}: closest height first`, inOrder(least, (a, b) => off(a) <= off(b)), true)
+  check(`${name}: furthest first the other way`, inOrder(greatest, (a, b) => off(a) >= off(b)), true)
+  check(`${name}: equal heights go to the closest bust, waist and hips`,
+    inOrder(least, (a, b) => off(a) !== off(b) || fit(a) <= fit(b)), true)
 }
+const codes = o => o.results.map(r => r.body.code)
+check('changing the scale changes the order', codes(run()).join() === codes(run({ workingScale: 5.8125 })).join(), false)
+check('every height is the one on the card: the shortest for the sculpt',
+  run().results.every(r => r.heightUsed === api.heightRange(r.body, 38).min), true)
+check('  a fixed height simply is its height', run().results.find(r => r.body.code === 'SR-ED01').heightUsed, 271)
+// The S07C and three VCDs are all 274 on the 38mm sculpt. Shape decides.
+const at274 = run({ workingScale: 5.8125 }).results.filter(r => r.heightUsed === 274).map(r => r.body.code)
+check('there are real ties to break', at274.length > 1, true)
+check('  and the S07C leads the ones at 274 for Kasumi', at274[0], 'S07C')
 
-console.log('\nBodies with no height drop out of Height priority only')
+console.log('\nActual Body Scale stays on bust, whatever the order')
+for (const scale of [5, 5.8125, 6, 7]) {
+  check(`Kasumi on the S07C, chosen scale ${api.scaleName(scale)}`,
+    run({ workingScale: scale }).results.find(r => r.body.code === 'S07C').closest.name, '1:5 13/16')
+}
+check('the sculpt does not move it either',
+  run({ headSize: 38.5 }).results.find(r => r.body.code === 'S07C').closest.name, '1:5 13/16')
+check('the result says what it came from', run().results[0].scaleBasis, 'bust')
+
+console.log('\nA body with no height cannot be placed, and says why')
 // Since every body without a manufacturer head now gets peg + 14, the real
 // catalogue has none without a height. A stand-in keeps the rule tested for
 // the day one arrives with no peg at all.
@@ -225,16 +237,14 @@ const noHeightBody = { ...byCode['YM611'], code: 'TEST-NO-HEIGHT', name: 'TEST-N
   heightsByHead: null, heightSource: null, headSize: null, pegMfr: null, manufacturerHeight: null, heightSpan: null }
 const withGap = [...bodies, noHeightBody]
 const noHeightCodes = ['TEST-NO-HEIGHT']
-const byHeight = api.compareBodies(example, { workingScale: 6, priority: 'height', sort: 'greatest', bodies: withGap })
-const byBust = api.compareBodies(example, { workingScale: 6, priority: 'bust', sort: 'greatest', bodies: withGap })
-check('excluded under Height', byHeight.results.filter(r => noHeightCodes.includes(r.body.code)).length, 0)
+const byHeight = api.compareBodies(example, { workingScale: 6, sort: 'greatest', bodies: withGap })
+check('it is left out', byHeight.results.filter(r => noHeightCodes.includes(r.body.code)).length, 0)
 check('  and the reason is given', byHeight.excluded.some(e => /no height measurement/.test(e.reason)), true)
-check('still present under Bust', byBust.results.filter(r => noHeightCodes.includes(r.body.code)).length,
-  noHeightCodes.length)
+check('  and nothing else is', byHeight.results.length, FEMALE)
 
 // --- working scale changes the answer --------------------------------------
-console.log('\nHeight is still compared, just not sortable')
-const stillShown = api.compareBodies(example, { workingScale: 6, priority: 'bust', bodies })
+console.log('\nEvery result carries its height')
+const stillShown = api.compareBodies(example, { workingScale: 6, bodies })
 check('every result still carries a height difference',
   stillShown.results.filter(r => r.deltas.height != null).length,
   stillShown.results.filter(r => api.heightRange(r.body, 38) != null).length)
@@ -243,22 +253,22 @@ check('  and a height range to show it against',
 check('the head size reaches the result', stillShown.results[0].headSize, 38)
 
 console.log('\nThe head sculpt moves every body at once')
-const small = api.compareBodies(example, { workingScale: 6, priority: 'bust', headSize: 37.5, bodies })
-const large = api.compareBodies(example, { workingScale: 6, priority: 'bust', headSize: 38.5, bodies })
+const small = api.compareBodies(example, { workingScale: 6, headSize: 37.5, bodies })
+const large = api.compareBodies(example, { workingScale: 6, headSize: 38.5, bodies })
 const s07small = small.results.find(r => r.body.code === 'S07C').heightRange
 const s07large = large.results.find(r => r.body.code === 'S07C').heightRange
 check('S07C on the small sculpt', `${s07small.min}-${s07small.max}`, '273.5-279.5')
 check('S07C on the large sculpt', `${s07large.min}-${s07large.max}`, '274.5-280.5')
 check('  a whole millimetre between the two', r2(s07large.min - s07small.min), 1)
-check('ordering is untouched by the head',
-  small.results.map(r => r.body.code).join(',') === large.results.map(r => r.body.code).join(','), true)
+check('a manufacturer height does not move, so the sculpt can change the order',
+  small.results.find(r => r.body.code === 'SR-CD01').heightUsed === large.results.find(r => r.body.code === 'SR-CD01').heightUsed, true)
 
 console.log('\nChanging the working scale re-sorts')
 const seen = {}
 for (const s of [5.5, 6, 6.75]) {
-  const o = api.compareBodies(example, { workingScale: s, priority: 'bust', sort: 'least', bodies })
+  const o = api.compareBodies(example, { workingScale: s, sort: 'least', bodies })
   seen[s] = o.results[0].body.code
-  console.log(`  at ${api.scaleName(s).padEnd(10)} closest on bust -> ${o.results[0].body.code}`)
+  console.log(`  at ${api.scaleName(s).padEnd(10)} closest in height -> ${o.results[0].body.code}`)
 }
 check('different scales pick different bodies', new Set(Object.values(seen)).size > 1, true)
 
@@ -266,7 +276,7 @@ check('different scales pick different bodies', new Set(Object.values(seen)).siz
 console.log('\nResult counts and closest scale')
 check('every female body when count is null', out6.results.length, FEMALE)
 check('3 when asked for 3',
-  api.compareBodies(example, { workingScale: 6, priority: 'bust', count: 3, bodies }).results.length, 3)
+  api.compareBodies(example, { workingScale: 6, count: 3, bodies }).results.length, 3)
 check('S07C closest scale on bust', s07c.closest.name, '1:6 1/64')
 check('S24A closest scale on bust', s24a.closest.name, '1:6 49/64')
 check('closest scale is reference only - both compared at 1:6',
@@ -275,7 +285,7 @@ check('closest scale is reference only - both compared at 1:6',
 // --- export ----------------------------------------------------------------
 console.log('\nCSV export')
 const csv = api.rowsToCsv(api.buildExportRows(example,
-  { workingScale: 6, priority: 'bust', sort: 'least' }, out6))
+  { workingScale: 6, sort: 'least' }, out6))
 check('states the comparison scale', csv.includes('Scale Reference Selector'), true)
 check('no total column', csv.includes('Total diff'), false)
 check('names a body', csv.includes('S07C'), true)
@@ -327,7 +337,7 @@ const csvLabels = [...new Set(parseCsv(csv).flat())]
   // the character's own name, the measurement names used as inline keys, and
   // the sort summary sentence
   .filter(l => ![example.name, 'Bust', 'Waist', 'Hips', 'Height',
-                 'Least difference in Bust', api.HEIGHT_ESTIMATE_NOTE, 'All'].includes(l))
+                 'Least difference in Height', api.HEIGHT_ESTIMATE_NOTE, 'All'].includes(l))
 
 const unknown = csvLabels.filter(l => {
   const base = normalise(l)
@@ -361,7 +371,7 @@ check('seamless + jointed accounts for every female body', SEAMLESS + JOINTED, F
 
 console.log('\nFemale results now mix seamless and jointed')
 const HONOKA = { name: 'Honoka', height: 1500, bust: 990, waist: 580, hips: 910 }
-const femaleOut = api.compareBodies(HONOKA, { workingScale: 6, priority: 'bust', gender: 'Female' })
+const femaleOut = api.compareBodies(HONOKA, { workingScale: 6, gender: 'Female' })
 const seamlessOut = femaleOut
 const jointedOut = femaleOut
 
@@ -369,8 +379,8 @@ check('male catalogue is parked', api.MALE_CATALOGUE, false)
 check('  so only one catalogue is offered', api.GENDERS.join(','), 'Female')
 check('  and the engine still knows how to search a male one',
   api.compareBodies({ name: 'x', height: 1830 },
-    { workingScale: 6, priority: 'height', gender: 'Male', bodies: maleSet }).results.length, 4)
-check('  with male priorities intact', api.PRIORITIES_BY_GENDER.Male.join(','), 'height')
+    { workingScale: 6, gender: 'Male', bodies: maleSet }).results.length, 4)
+check('  with its scale basis intact', api.SCALE_BASIS.Male, 'height')
 check('female is the default', api.DEFAULT_GENDER, 'Female')
 check('every female body is returned together', femaleOut.results.length, FEMALE)
 check('  seamless among them', femaleOut.results.filter(r => r.body.bodyType === 'Seamless').length, SEAMLESS)
@@ -391,7 +401,7 @@ check('  and the comparison uses its 155mm', at201.bust, 155)
 check('  giving a difference of -10', r2(at201.deltas.bust), -10)
 check('the body itself has no single bust', at201.body.bust, null)
 // 800/6 is 133.3 - nearer the A-cup at 128 than the C-cup at 140.
-const pieceFor = bust => api.compareBodies({ ...HONOKA, bust }, { workingScale: 6, priority: 'bust', gender: 'Female' })
+const pieceFor = bust => api.compareBodies({ ...HONOKA, bust }, { workingScale: 6, gender: 'Female' })
   .results.find(r => r.body.code === 'AT-201').bustPiece
 check('a smaller character gets a smaller piece', pieceFor(800), 'A-cup')
 check('  and one in between gets the C-cup', pieceFor(840), 'C-cup')
@@ -406,9 +416,9 @@ console.log('\nJointed: Actual Body Scale is built from the fitted piece')
 check('AT-201 closest scale on bust', at201.closest.name, api.scaleName(990 / 155))
 check('  which is the E-cup, not the A-cup', at201.closest.name === api.scaleName(990 / 128), false)
 
-console.log('\nJointed: sorted on the fitted piece, not the frame')
-const byWaist = api.compareBodies(HONOKA, { workingScale: 6, priority: 'waist', gender: 'Female' })
-check('the jointed bodies are still returned under Waist',
+console.log('\nJointed: mixed in with everything else')
+const byWaist = api.compareBodies(HONOKA, { workingScale: 6, gender: 'Female' })
+check('the jointed bodies are all returned',
   byWaist.results.filter(r => r.body.bodyType === 'Jointed').length, JOINTED)
 check('  and every modular one still names a piece',
   byWaist.results.filter(r => r.bustOptions).every(r => r.bustPiece != null), true)
@@ -421,7 +431,7 @@ check('jointed is not the same as modular',
 
 console.log('\nExport: the female file carries Bust Piece and Body Type')
 const femaleCsvRows = api.buildExportRows(HONOKA,
-  { workingScale: 6, priority: 'bust', sort: 'least', gender: 'Female' }, femaleOut)
+  { workingScale: 6, sort: 'least', gender: 'Female' }, femaleOut)
 const headerOf = rows => rows.find(r => r[0] === 'Manufacturer')
 const fh = headerOf(femaleCsvRows)
 
@@ -429,7 +439,7 @@ check('Body Type is a column now', fh.includes('Body Type'), true)
 check('the export says which head sculpt, defaulting to 38mm',
   JSON.stringify(femaleCsvRows.find(r => r[0] === 'Head Sculpt')), JSON.stringify(['Head Sculpt', '38mm']))
 check('  and the one chosen when there is one',
-  api.buildExportRows(HONOKA, { workingScale: 6, priority: 'bust', sort: 'least', gender: 'Female', headSize: 37.5 }, femaleOut)
+  api.buildExportRows(HONOKA, { workingScale: 6, sort: 'least', gender: 'Female', headSize: 37.5 }, femaleOut)
     .find(r => r[0] === 'Head Sculpt')[1], '37.5mm')
 check('the export says heights are estimates',
   (femaleCsvRows.find(r => r[0] === 'Height Note') || [])[1], 'This is an estimated height, dependent on head sculpt used.')
@@ -463,14 +473,14 @@ check('  and still reads a female one', api.heightRange(byCode.S07C).min, 274)
 console.log('\nMale: a body with only a height still competes')
 // KAITO at 1:6 wants 305mm - inside both derived windows.
 const KAITO = { name: 'Kaito', height: 1830 }
-const maleOut = api.compareBodies(KAITO, { workingScale: 6, priority: 'height', gender: 'Male', bodies: maleSet })
+const maleOut = api.compareBodies(KAITO, { workingScale: 6, gender: 'Male', bodies: maleSet })
 check('all four male bodies are returned', maleOut.results.length, 4)
 check('  none dropped for missing chest/waist/hips',
   maleOut.excluded.filter(e => e.reason === 'incomplete measurements').length, 0)
 check('  and no female body leaked in',
   maleOut.results.every(r => r.body.gender === 'Male'), true)
 check('the female catalogue is unaffected by their presence',
-  api.compareBodies(HONOKA, { workingScale: 6, priority: 'bust', gender: 'Female', bodies: maleSet })
+  api.compareBodies(HONOKA, { workingScale: 6, gender: 'Female', bodies: maleSet })
      .results.length, FEMALE)
 
 // --- and the same path, on the real body in the catalogue ------------------
@@ -486,10 +496,10 @@ if (MALE > 0) {
     `${m34.pegMin + 11}-${m34.pegMax + 15}`, '299-308')
   check('it carries chest, waist and hips', [m34.bust, m34.waist, m34.hips].join(','), '210,142,164')
   const real = api.compareBodies({ name: 'K', height: 1860 },
-    { workingScale: 6, priority: 'height', gender: 'Male' })
+    { workingScale: 6, gender: 'Male' })
   check('it is returned by a male search', real.results.some(r => r.body.code === 'M-34'), true)
   check('  and a female search never sees it',
-    api.compareBodies(HONOKA, { workingScale: 6, priority: 'bust', gender: 'Female' })
+    api.compareBodies(HONOKA, { workingScale: 6, gender: 'Female' })
        .results.some(r => r.body.code === 'M-34'), false)
 }
 
@@ -509,13 +519,15 @@ check('  and the pool was only the fixtures', maleOut.results.length, 4)
 check('  because a measured height is a point, not a window',
   r2(maleOut.results.find(r => r.body.code === 'M-MEAS').deltas.height), 3)
 
-console.log('\nMale: height is the only priority offered')
-check('female can sort three ways', api.PRIORITIES_BY_GENDER.Female.join(','), 'bust,waist,hips')
-check('male can sort one way', api.PRIORITIES_BY_GENDER.Male.join(','), 'height')
+console.log('\nMale: the parked catalogue keeps its own height model')
+check('its Actual Body Scale comes from height', api.SCALE_BASIS.Male, 'height')
+check('  and the female one from bust', api.SCALE_BASIS.Female, 'bust')
+check('a male window is still posed to the target, not counted at its shortest',
+  maleOut.results.find(r => r.body.code === 'M-SEAM').heightUsed, 305)
 
 console.log('\nMale: the export is its own shape')
 const maleCsvRows = api.buildExportRows(KAITO,
-  { workingScale: 6, priority: 'height', sort: 'least', gender: 'Male' }, maleOut)
+  { workingScale: 6, sort: 'least', gender: 'Male' }, maleOut)
 const mh = maleCsvRows.find(r => r[0] === 'Manufacturer')
 check('Build is a column', mh.includes('Build'), true)
 check('Bust Piece is not - no modular male bodies', mh.includes('Bust Piece'), false)
@@ -540,12 +552,12 @@ const fullRow = maleCsvRows.find(r => r[1] === 'M-FULL')
 check('a measured chest still exports', fullRow[mh.indexOf('Chest - Body Measurement (mm)')], 160)
 
 console.log('\nExport: file names')
-check('female keeps the name it has always had',
-  api.exportFileName('Honoka', 'bust', 'Female'), 'Honoka_Results_Bust.csv')
-check('  and with no gender given at all',
-  api.exportFileName('Honoka', 'bust'), 'Honoka_Results_Bust.csv')
-check('male is told apart', api.exportFileName('Kaito', 'height', 'Male'),
-  'Kaito_Results_Height_Male.csv')
+check('female is just the character', api.exportFileName('Honoka', 'Female'), 'Honoka_Results.csv')
+check('  and with no gender given at all', api.exportFileName('Honoka'), 'Honoka_Results.csv')
+check('male is told apart', api.exportFileName('Kaito', 'Male'), 'Kaito_Results_Male.csv')
+check('the file says it is sorted on height',
+  (femaleCsvRows.find(r => r[0] === 'Sort by') || [])[1], 'Least difference in Height')
+check('  and no longer mentions a priority', femaleCsvRows.some(r => /priority/i.test(String(r[0]))), false)
 
 
 // ---------------------------------------------------------------------------
@@ -560,7 +572,7 @@ console.log('\nRoster: what the file carries')
 const entry = (over) => ({
   name: 'X', values: Object.fromEntries(
     ['height', 'bust', 'waist', 'hips', ...api.PROPORTIONS.map(p => p.key)].map(k => [k, ''])),
-  workingScale: 6, headSize: 38, priority: 'bust', sort: 'least', ...over,
+  workingScale: 6, headSize: 38, sort: 'least', ...over,
 })
 const withValues = (name, v, over) =>
   entry({ name, values: { ...entry().values, ...v }, ...over })
@@ -570,16 +582,17 @@ check('it carries the four', api.ROSTER_HEADERS.filter(h => /^(Height|Bust|Waist
 check('and all six proportions',
   api.PROPORTIONS.every(pr => api.ROSTER_HEADERS.includes(pr.label + ' (mm)')), true)
 check('and the per-character settings',
-  ['Scale', 'Head Sculpt (mm)', 'Priority', 'Sort'].every(h => api.ROSTER_HEADERS.includes(h)), true)
+  ['Scale', 'Head Sculpt (mm)', 'Sort', 'Planned Body'].every(h => api.ROSTER_HEADERS.includes(h)), true)
+check('and no priority any more', api.ROSTER_HEADERS.includes('Priority'), false)
 
 console.log('\nRoster: a round trip changes nothing')
 const three = [
   withValues('Elise', { height: '1680', bust: '940', waist: '580', hips: '900' }, { headSize: 38.5, workingScale: 5.75 }),
   withValues('Kasumi', { height: '1580', bust: '890', waist: '540', hips: '850', breastHeight: '148.6', shoulder: '351.03' }),
-  withValues('Koharu', { height: '1510', bust: '830', waist: '540', hips: '850' }, { headSize: 37.5, priority: 'hips', sort: 'greatest' }),
+  withValues('Koharu', { height: '1510', bust: '830', waist: '540', hips: '850' }, { headSize: 37.5, sort: 'greatest' }),
 ]
 const csvOut = api.rosterToCsv(three, 'mm', api.toMM)
-const backIn = api.rosterFromCsv(csvOut, 'Female', api.fromMM, 'mm')
+const backIn = api.rosterFromCsv(csvOut, api.fromMM, 'mm')
 check('all three come back', backIn.entries.length, 3)
 check('  with no complaints', backIn.errors.length, 0)
 check('names survive', backIn.entries.map(e => e.name).join(','), 'Elise,Kasumi,Koharu')
@@ -589,46 +602,52 @@ check('  including shoulder width', backIn.entries[1].values.shoulder, '351.03')
 check('blanks stay blank, not zero', backIn.entries[0].values.breastDepth, '')
 check('head sculpts survive', backIn.entries.map(e => e.headSize).join(','), '38.5,38,37.5')
 check('scales survive', backIn.entries.map(e => api.scaleName(e.workingScale)).join(','), '1:5 3/4,1:6,1:6')
-check('priority and sort survive',
-  backIn.entries[2].priority + '/' + backIn.entries[2].sort, 'hips/greatest')
+check('sort survives', backIn.entries[2].sort, 'greatest')
+// A roster saved before December 2026: same file with a Priority column in it.
+const beforeRows = api.parseCsv(csvOut)
+const sortAt = api.ROSTER_HEADERS.indexOf('Sort')
+const beforeCsv = beforeRows.map((r, i) =>
+  [...r.slice(0, sortAt), i ? 'hips' : 'Priority', ...r.slice(sortAt)].join(',')).join('\n')
+const before = api.rosterFromCsv(beforeCsv, api.fromMM, 'mm')
+check('a roster saved with a Priority column still loads', JSON.stringify(before.entries), JSON.stringify(backIn.entries))
+check('  without complaint', before.errors.length, 0)
 
 console.log('\nRoster: millimetres whatever the screen shows')
 // Saved while the form is in centimetres, loaded back into centimetres.
 const inCm = api.rosterToCsv(
   [withValues('Kasumi', { height: '158', bust: '89', waist: '54', hips: '85' })], 'cm', api.toMM)
 check('the file holds millimetres', /,1580,890,540,850,/.test(inCm), true)
-const cmBack = api.rosterFromCsv(inCm, 'Female', api.fromMM, 'cm')
+const cmBack = api.rosterFromCsv(inCm, api.fromMM, 'cm')
 check('  and comes back as centimetres', cmBack.entries[0].values.height, '158')
-const mmBack = api.rosterFromCsv(inCm, 'Female', api.fromMM, 'mm')
+const mmBack = api.rosterFromCsv(inCm, api.fromMM, 'mm')
 check('  or millimetres, if that is what is on screen', mmBack.entries[0].values.height, '1580')
 
 console.log('\nRoster: one bad cell does not cost you the file')
 const broken = api.rosterToCsv(three, 'mm', api.toMM)
   .replace('1:5 3/4', '1:99')
   .replace(',38.5,', ',41,')
-  .replace(',hips,greatest', ',elbow,sideways')
-const salvaged = api.rosterFromCsv(broken, 'Female', api.fromMM, 'mm')
+  .replace(',greatest', ',sideways')
+const salvaged = api.rosterFromCsv(broken, api.fromMM, 'mm')
 check('every character still loads', salvaged.entries.length, 3)
 check('an impossible scale falls back', api.scaleName(salvaged.entries[0].workingScale), '1:6')
 check('  and says so', /not one the app offers/.test(salvaged.errors.join(' ')), true)
 check('an unknown head falls back', salvaged.entries[0].headSize, api.DEFAULT_HEAD_SIZE)
-check('an unknown priority falls back', salvaged.entries[2].priority, api.PRIORITIES_BY_GENDER.Female[0])
 check('an unknown sort falls back', salvaged.entries[2].sort, 'least')
 
 console.log('\nRoster: a file that is not a roster')
 check('no Character Name column is refused',
-  api.rosterFromCsv('a,b,c\n1,2,3', 'Female', api.fromMM, 'mm').entries.length, 0)
+  api.rosterFromCsv('a,b,c\n1,2,3', api.fromMM, 'mm').entries.length, 0)
 check('  and says why', /does not look like a saved roster/.test(
-  api.rosterFromCsv('a,b,c\n1,2,3', 'Female', api.fromMM, 'mm').errors.join(' ')), true)
-check('an empty file is refused', api.rosterFromCsv('', 'Female', api.fromMM, 'mm').entries.length, 0)
+  api.rosterFromCsv('a,b,c\n1,2,3', api.fromMM, 'mm').errors.join(' ')), true)
+check('an empty file is refused', api.rosterFromCsv('', api.fromMM, 'mm').entries.length, 0)
 check('a header with no rows is refused',
-  api.rosterFromCsv(api.ROSTER_HEADERS.join(','), 'Female', api.fromMM, 'mm').entries.length, 0)
+  api.rosterFromCsv(api.ROSTER_HEADERS.join(','), api.fromMM, 'mm').entries.length, 0)
 
 console.log('\nRoster: quoting survives a spreadsheet')
 const comma = api.rosterToCsv([withValues('Ayane, the ninja', { height: '1570', bust: '930', waist: '560', hips: '850' })], 'mm', api.toMM)
 check('a comma in a name is quoted', /"Ayane, the ninja"/.test(comma), true)
 check('  and comes back whole',
-  api.rosterFromCsv(comma, 'Female', api.fromMM, 'mm').entries[0].name, 'Ayane, the ninja')
+  api.rosterFromCsv(comma, api.fromMM, 'mm').entries[0].name, 'Ayane, the ninja')
 
 console.log('\nRoster template: the example row')
 const tpl = api.rosterTemplateCsv()
@@ -637,19 +656,19 @@ check('same columns the app saves', JSON.stringify(tplRows[0]), JSON.stringify(a
 check('one example row', tplRows.length, 2)
 check('  every column filled in', tplRows[1].every(c => c !== ''), true)
 check('  its scale is one the app reads', api.parseScaleName(tplRows[1][api.ROSTER_HEADERS.indexOf('Scale')]), 5.8125)
-const tplAlone = api.rosterFromCsv(tpl, 'Female', api.fromMM, 'mm')
+const tplAlone = api.rosterFromCsv(tpl, api.fromMM, 'mm')
 check('the template on its own loads nobody', tplAlone.entries.length, 0)
 check('  and says why', /Only the example row/.test(tplAlone.errors.join(' ')), true)
-const filled = tpl + '\nAyane,1570,930,560,850,,,,,,,1:5 45/64,38,bust,least\nHonoka,1500,990,580,910,,,,,,,,,,'
-const fl = api.rosterFromCsv(filled, 'Female', api.fromMM, 'mm')
+const filled = tpl + '\nAyane,1570,930,560,850,,,,,,,1:5 45/64,38,least\nHonoka,1500,990,580,910,,,,,,,,,,'
+const fl = api.rosterFromCsv(filled, api.fromMM, 'mm')
 check('left in, the example is skipped', fl.entries.map(e => e.name).join('|'), 'Ayane|Honoka')
 check('  without complaint', fl.errors.length, 0)
 check('any case still counts as the example',
-  api.rosterFromCsv(tpl.replace(api.ROSTER_EXAMPLE_NAME, api.ROSTER_EXAMPLE_NAME.toUpperCase()), 'Female', api.fromMM, 'mm').entries.length, 0)
+  api.rosterFromCsv(tpl.replace(api.ROSTER_EXAMPLE_NAME, api.ROSTER_EXAMPLE_NAME.toUpperCase()), api.fromMM, 'mm').entries.length, 0)
 check('typed over, it is a character',
-  api.rosterFromCsv(tpl.replace(api.ROSTER_EXAMPLE_NAME, 'Kasumi'), 'Female', api.fromMM, 'mm').entries[0].name, 'Kasumi')
+  api.rosterFromCsv(tpl.replace(api.ROSTER_EXAMPLE_NAME, 'Kasumi'), api.fromMM, 'mm').entries[0].name, 'Kasumi')
 check('a character merely called Example still loads',
-  api.rosterFromCsv(tpl.replace(api.ROSTER_EXAMPLE_NAME, 'Example'), 'Female', api.fromMM, 'mm').entries.length, 1)
+  api.rosterFromCsv(tpl.replace(api.ROSTER_EXAMPLE_NAME, 'Example'), api.fromMM, 'mm').entries.length, 1)
 check('a roster the app saves never contains it',
   api.rosterToCsv([withValues('Kasumi', { height: '1580', bust: '890', waist: '540', hips: '840' })], 'mm', api.toMM).includes(api.ROSTER_EXAMPLE_NAME), false)
 
@@ -702,7 +721,7 @@ const it = (name, h, w, d, unit, notes = '') => ({ name, h, w, d, unit, notes })
 const kitchen = {
   scaleText: '1:5 13/16',
   focusId: 1,
-  source: { scaleText: '1:5 13/16', bodyName: 'S07C', characterName: 'Kasumi', priority: 'bust' },
+  source: { scaleText: '1:5 13/16', bodyName: 'S07C', characterName: 'Kasumi', measure: 'bust' },
   groups: [
     { name: 'Kitchen', items: [it('Refrigerator', '70', '36', '30', 'in', 'Stainless, two door'), it('', '', '', '', 'cm')] },
     { name: 'Accessories', items: [it('Phone', '15', '7', '0.8', 'cm'), it('Kunai', '', '', '', 'cm', 'length TBC')] },
@@ -715,6 +734,8 @@ const back = api.sceneFromCsv(kcsv)
 check('no errors on its own file', back.errors.length, 0)
 check('scale comes back', back.scene.scaleText, '1:5 13/16')
 check('where it came from comes back', JSON.stringify(back.scene.source), JSON.stringify(kitchen.source))
+check('  from a scene saved under the old label too',
+  api.sceneFromCsv(kcsv.replace('Scale From Measurement', 'Scale From Priority')).scene.source.measure, 'bust')
 check('focus comes back by name', back.scene.focusName, 'Kasumi')
 check('groups in order', back.scene.groups.map(g => g.name).join('|'), 'Kitchen|Accessories|Group 3|Empty but named')
 check('blank items are not saved', back.scene.groups[0].items.length, 1)
@@ -774,18 +795,18 @@ check('no focus, plain', api.sceneFileName(null), 'Scene.csv')
 console.log('\nPlanned body')
 const picked = { ...withValues('Kasumi', { height: '1580', bust: '890', waist: '540', hips: '850' }), plannedBody: 'S07C' }
 const pickedCsv = api.rosterToCsv([picked, withValues('Honoka', { height: '1500', bust: '990', waist: '580', hips: '910' })], 'mm', api.toMM)
-const pickedBack = api.rosterFromCsv(pickedCsv, 'Female', api.fromMM, 'mm').entries
+const pickedBack = api.rosterFromCsv(pickedCsv, api.fromMM, 'mm').entries
 check('the roster file carries it', pickedBack[0].plannedBody, 'S07C')
 check('  and a character without one stays without', pickedBack[1].plannedBody, null)
 const oldFile = pickedCsv.split('\n').map(l => l.split(',').slice(0, -1).join(',')).join('\n')
-check('a roster saved before the column existed still loads', api.rosterFromCsv(oldFile, 'Female', api.fromMM, 'mm').entries.length, 2)
-check('  with nothing planned', api.rosterFromCsv(oldFile, 'Female', api.fromMM, 'mm').entries[0].plannedBody, null)
+check('a roster saved before the column existed still loads', api.rosterFromCsv(oldFile, api.fromMM, 'mm').entries.length, 2)
+check('  with nothing planned', api.rosterFromCsv(oldFile, api.fromMM, 'mm').entries[0].plannedBody, null)
 const legacy = pickedCsv.replace('Planned Body', 'Chosen Body')
 check('a roster saved under the old column name, Chosen Body, keeps its pick',
-  api.rosterFromCsv(legacy, 'Female', api.fromMM, 'mm').entries[0].plannedBody, 'S07C')
+  api.rosterFromCsv(legacy, api.fromMM, 'mm').entries[0].plannedBody, 'S07C')
 check('the template\'s example has one', api.parseCsv(api.rosterTemplateCsv())[1].slice(-1)[0], 'S07C')
 check('the results export says which',
-  (api.buildExportRows(HONOKA, { workingScale: 6, priority: 'bust', sort: 'least', gender: 'Female', plannedBody: 'S20A' }, femaleOut)
+  (api.buildExportRows(HONOKA, { workingScale: 6, sort: 'least', gender: 'Female', plannedBody: 'S20A' }, femaleOut)
     .find(r => r[0] === 'Planned Body') || [])[1], 'S20A')
 check('  and is blank when none is',
   (femaleCsvRows.find(r => r[0] === 'Planned Body') || [])[1], '')
@@ -799,14 +820,14 @@ check('the skill\'s example: 1:5 53/64 against 1:5 13/16, 0.268% smaller',
 check('the same scale is zero', api.scalePercentDifference(6, 6), 0)
 check('no scale, no figure', api.scalePercentDifference(null, 6), null)
 const s07cPct = (() => {
-  const out = api.compareBodies(example, { workingScale: 6, priority: 'bust', sort: 'least', bodies })
+  const out = api.compareBodies(example, { workingScale: 6, sort: 'least', bodies })
   const r = out.results.find(x => x.body.code === 'S07C')
   return { viaScale: r2(api.scalePercentDifference(r.closest.divisor, 6)), viaBust: r2((r.deltas.bust / r.scaled.bust) * 100) }
 })()
-check('it is the priority row\'s difference as a percentage', s07cPct.viaScale, s07cPct.viaBust)
+check('it is the Bust row\'s difference as a percentage', s07cPct.viaScale, s07cPct.viaBust)
 
 console.log('\nFilters')
-const base = { workingScale: 6, priority: 'bust', sort: 'least', gender: 'Female', bodies }
+const base = { workingScale: 6, sort: 'least', gender: 'Female', bodies }
 const all = api.compareBodies(example, base)
 const tbl = api.compareBodies(example, { ...base, filters: { makers: ['TBLeague'], material: null } })
 check('no filters: nothing hidden', all.results.length, all.total)
@@ -839,11 +860,11 @@ check('sorted by name', cast.characters.map(c => c.name).join(),
 check('its proportion columns are the form\'s proportions',
   Object.values(CHARACTER_COLUMNS).filter(k => !Object.values(CHARACTER_REQUIRED).includes(k)).join(),
   api.PROPORTIONS.map(p => p.key).join())
-check('a character carries measurements and nothing else - no scale, head, priority or sort',
+check('a character carries measurements and nothing else - no scale, head or sort',
   [...new Set(cast.characters.flatMap(Object.keys))].sort().join(),
   ['name', 'height', 'bust', 'waist', 'hips', ...api.PROPORTIONS.map(p => p.key)].sort().join())
 check('every character gets results',
-  cast.characters.filter(c => !api.compareBodies(c, { workingScale: 6, priority: 'bust', sort: 'least', gender: 'Female' }).results.length).map(c => c.name).join(), '')
+  cast.characters.filter(c => !api.compareBodies(c, { workingScale: 6, sort: 'least', gender: 'Female' }).results.length).map(c => c.name).join(), '')
 const kasumiRow = cast.characters.find(c => c.name === 'Kasumi')
 const exampleRow = api.parseCsv(api.rosterTemplateCsv())[1]
 check('the roster template\'s example is Kasumi as the list has her',

@@ -46,10 +46,10 @@ export function printResults(sheets, fmt) {
         ${r.closest ? `<p class="scale">Actual Body Scale <strong>${esc(r.closest.name)}</strong> · ×${r.closest.multiplier.toFixed(5)}</p>` : ''}
         <table>
           <tr><th></th><th>Body</th><th>Character</th><th>Diff</th></tr>
-          ${row('Height', r.heightUsed == null ? mm(r.heightUsed, unit) : mm(r.heightUsed, unit) + '*', mm(r.scaled.height, unit), delta(r.deltas.height, unit))}
-          ${row('Bust', mm(r.bust ?? b.bust, unit), mm(r.scaled.bust, unit), delta(r.deltas.bust, unit), s.opts.priority === 'bust')}
-          ${row('Waist', mm(b.waist, unit), mm(r.scaled.waist, unit), delta(r.deltas.waist, unit), s.opts.priority === 'waist')}
-          ${row('Hips', mm(b.hips, unit), mm(r.scaled.hips, unit), delta(r.deltas.hips, unit), s.opts.priority === 'hips')}
+          ${row('Height', r.heightUsed == null ? mm(r.heightUsed, unit) : mm(r.heightUsed, unit) + '*', mm(r.scaled.height, unit), delta(r.deltas.height, unit), true)}
+          ${row('Bust', mm(r.bust ?? b.bust, unit), mm(r.scaled.bust, unit), delta(r.deltas.bust, unit))}
+          ${row('Waist', mm(b.waist, unit), mm(r.scaled.waist, unit), delta(r.deltas.waist, unit))}
+          ${row('Hips', mm(b.hips, unit), mm(r.scaled.hips, unit), delta(r.deltas.hips, unit))}
           ${props.length ? `<tr class="group"><th colspan="4">Proportions</th></tr>` : ''}
           ${props.map((p) => row(p.label, mm(p.body, unit), mm(p.character, unit), p.diff == null ? '—' : delta(p.diff, unit))).join('')}
         </table>
@@ -67,7 +67,7 @@ export function printResults(sheets, fmt) {
       <h1>${esc(c.name || 'Unnamed character')}</h1>
       <p class="sub">
         ${esc(scaleName(s.opts.workingScale))} · ${esc(s.opts.headSize)}mm sculpt ·
-        sorted by ${esc(cap(s.opts.sort))} difference in ${esc(cap(s.opts.priority))} ·
+        sorted by ${esc(cap(s.opts.sort))} difference in Height ·
         top ${s.limit} of ${s.outcome.results.length}${s.outcome.filtered ? ' (of ' + s.outcome.total + ' unfiltered)' : ''}
       </p>
       ${s.filterNote ? `<p class="sub"><strong>Filtered: ${esc(s.filterNote)} only</strong></p>` : ''}

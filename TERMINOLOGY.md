@@ -57,12 +57,8 @@ These are the ones a user meets on a data card or a control and can't guess.
 *Currently:* the scale everything is compared at. Dropdown, 1:5 1/2 to 1:6 1/2 in 1/64 steps, 1:6 default. **This control has no name on screen yet — naming it here names it in the app.**
 **Definition:** Defaults to 1:6th scale. The selector allows the user to quickly see their character's scaled measurements at various scales.
 
-### Measurement Priority Field
-*Currently:* which measurement the results are sorted on. Doesn't filter or exclude anything. **Also unnamed on screen — only described by a sentence.**
-**Definition:** This allows the user to choose which measurement is the most important to them when finding a body that will be faithful to their character. Works in conjunction with the Actual Body Scale shown on the results cards.
-
 ### Actual Body Scale
-*Currently:* the scale at which this body's priority measurement would match your character exactly. Reference only; it doesn't affect results.
+*Currently:* the scale at which this body's bust would match your character exactly. Reference only; it doesn't affect results, which are ordered by height.
 **Definition:** The actual scale your character fits into. This is a direct comparison of the measurements from the Scale Reference Selector to the real world measurements of the body being viewed. It is intended to help creators know how they should size the clothing, accessories, props, and/or environments for their character that
 may benefit from being made to the same perceived scale as the character itself.
 
@@ -129,7 +125,7 @@ Jointed body heights are static, and based on a standardized 3D printed head scu
 **Definition:**
 
 ### Use for Scene
-*Currently:* a button under Actual Body Scale on an open body card. Copies that scale into the Scene and makes the character the Focus Character. A copy, not a link - changing the priority afterwards moves the card's scale but not the scene's.
+*Currently:* a button under Actual Body Scale on an open body card. Copies that scale into the Scene and makes the character the Focus Character. A copy, not a link - editing the character afterwards moves the card's scale but not the scene's.
 **Definition:**
 
 ### Focus Character
@@ -201,8 +197,8 @@ Define only if you want them in the glossary. Blank is fine.
 **Definition:** This hobby does everything in centimeters and millimeters, so we do too. Millimeters is best for really fine tuning things.
 
 ### Sort by
-*Currently:* Least difference / Greatest difference, on the Priority measurement.
-**Definition:** Based on the Measurement Priority Field, this lets you sort by the closest results to your choice, or the greatest difference. Most useful when prioritizing height.
+*Currently:* Least difference / Greatest difference in height. A body with a range counts at its shortest; equal heights are ordered by closest bust, waist and hips combined.
+**Definition:** This lets you sort by the bodies closest to your character's height, or the greatest difference.
 
 ### Show
 *Currently:* 3 / 5 / All.

@@ -14,7 +14,7 @@
  * file saved in centimetres and loaded later cannot change size.
  */
 
-import { DEFAULT_HEAD_SIZE, HEAD_SIZES, PRIORITIES_BY_GENDER, PROPORTIONS } from './matching'
+import { DEFAULT_HEAD_SIZE, HEAD_SIZES, PROPORTIONS } from './matching'
 import {
   DEFAULT_WORKING_SCALE,
   SCALE_STEPS,
@@ -36,7 +36,6 @@ export const ROSTER_HEADERS = [
   ...MEASURES.map(k => `${LABEL[k]} (mm)`),
   'Scale',
   'Head Sculpt (mm)',
-  'Priority',
   'Sort',
   'Planned Body',
 ]
@@ -59,7 +58,6 @@ export function rosterToCsv(entries, unit, toMM) {
       ...MEASURES.map(num),
       scaleName(e.workingScale),
       e.headSize,
-      e.priority,
       e.sort,
       e.plannedBody || '',
     ])
@@ -71,7 +69,7 @@ export function rosterToCsv(entries, unit, toMM) {
  * The example row's name, and the only thing that marks it.
  *
  * The template ships one filled-in row so the layout is obvious - a scale
- * written 1:5 13/16, a priority written bust. That row is skipped on every
+ * written 1:5 13/16, a sort written least. That row is skipped on every
  * upload, so leaving it in costs nothing. Type a real character over it and
  * it stops being the example and loads like any other row.
  *
@@ -97,7 +95,7 @@ const EXAMPLE = {
 export function rosterTemplateCsv() {
   return [
     ROSTER_HEADERS,
-    [ROSTER_EXAMPLE_NAME, ...MEASURES.map(k => EXAMPLE[k] ?? ''), '1:5 13/16', DEFAULT_HEAD_SIZE, 'bust', 'least', 'S07C'],
+    [ROSTER_EXAMPLE_NAME, ...MEASURES.map(k => EXAMPLE[k] ?? ''), '1:5 13/16', DEFAULT_HEAD_SIZE, 'least', 'S07C'],
   ].map(toCsvRow).join('\n')
 }
 
@@ -113,8 +111,10 @@ const near = (a, b) => Math.abs(a - b) < 1 / (SCALE_STEPS * 2)
  * back to a sane default. This is a save file the app wrote - if it is broken,
  * something odd happened, and losing nine good characters over one bad cell
  * would be the wrong trade.
+ *
+ * Files saved before December 2026 have a Priority column. It is ignored.
  */
-export function rosterFromCsv(text, gender = 'Female', fromMM, unit = 'mm') {
+export function rosterFromCsv(text, fromMM, unit = 'mm') {
   const rows = parseCsv(text)
   const errors = []
   if (!rows.length) return { entries: [], errors: ['That file is empty.'] }
@@ -124,7 +124,6 @@ export function rosterFromCsv(text, gender = 'Female', fromMM, unit = 'mm') {
     return { entries: [], errors: ['That does not look like a saved roster — no Character Name column.'] }
   }
   const at = name => header.indexOf(name)
-  const priorities = PRIORITIES_BY_GENDER[gender] ?? PRIORITIES_BY_GENDER.Female
 
   const entries = []
   let examples = 0
@@ -150,9 +149,6 @@ export function rosterFromCsv(text, gender = 'Female', fromMM, unit = 'mm') {
     const headRaw = parseFloat(r[at('Head Sculpt (mm)')])
     const head = HEAD_SIZES.includes(headRaw) ? headRaw : DEFAULT_HEAD_SIZE
 
-    const priRaw = (r[at('Priority')] || '').trim().toLowerCase()
-    const priority = priorities.includes(priRaw) ? priRaw : priorities[0]
-
     const sortRaw = (r[at('Sort')] || '').trim().toLowerCase()
 
     entries.push({
@@ -160,7 +156,6 @@ export function rosterFromCsv(text, gender = 'Female', fromMM, unit = 'mm') {
       values,
       workingScale: scale ?? DEFAULT_WORKING_SCALE,
       headSize: head,
-      priority,
       sort: sortRaw === 'greatest' ? 'greatest' : 'least',
       // As written. Whether the catalogue has it is the caller's to check -
       // this file knows nothing about bodies. Rosters saved before the rename

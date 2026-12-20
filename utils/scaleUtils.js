@@ -185,9 +185,9 @@ export function realWorldEquivalent(divisor) {
  *
  * On a body card, `divisor` is the body's Actual Body Scale and `against` is
  * the scale chosen in the Scale Reference Selector. Actual Body Scale comes
- * from the priority measurement, so this is that row's difference as a
- * percentage - the same fact the card already shows, in a form that reads at a
- * glance and compares across cards.
+ * from the bust, so this is the Bust row's difference as a percentage - the same
+ * fact the card already shows, in a form that reads at a glance and compares
+ * across cards. The order of the results is height's business, not this one's.
  */
 export function scalePercentDifference(divisor, against) {
   if (!Number.isFinite(divisor) || !Number.isFinite(against) || divisor <= 0 || against <= 0) return null
@@ -235,19 +235,18 @@ export function safeFileName(name, fallback = 'Character') {
 }
 
 /**
- * Name for an exported results file: CharacterName_Results_PriorityChosen.csv
+ * Name for an exported results file: CharacterName_Results.csv
  *
  * A male run adds _Male on the end, so running the same character through both
  * sections leaves you with two files instead of one overwriting the other.
- * Female keeps the plain name it has always had - those files are already being
- * fed to other tools, and renaming them would break that for no gain.
+ * The name used to end in the measurement the results were sorted on. They are
+ * always sorted on height now, so there is nothing to tell apart.
  *
  * Kept here rather than in either export module so the browser and native
  * versions can't drift apart on it.
  */
-export function exportFileName(characterName, priority, gender) {
+export function exportFileName(characterName, gender) {
   const who = safeFileName(characterName)
-  const what = priority ? priority.charAt(0).toUpperCase() + priority.slice(1) : null
   const which = gender && gender !== 'Female' ? gender : null
-  return [who, 'Results', what, which].filter(Boolean).join('_') + '.csv'
+  return [who, 'Results', which].filter(Boolean).join('_') + '.csv'
 }

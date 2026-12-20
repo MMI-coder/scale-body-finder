@@ -35,7 +35,6 @@ export const blankEntry = () => ({
     id: newId(),
     name: '',
     values: emptyValues,
-    priority: 'bust',
     workingScale: DEFAULT_WORKING_SCALE,
     headSize: DEFAULT_HEAD_SIZE,
     sort: 'least',
@@ -66,9 +65,9 @@ export const blankGroup = (unit = DEFAULT_UNIT) => ({
  * focusId is the character the scene is built around - optional, and set by
  * "Use for scene" on a body card. focusName is the same character by name,
  * which is all a saved file can carry: ids only last as long as the tab. source records where the scale came from at
- * the moment it was copied: body, character, priority and the scale itself.
- * It is a record, not a link - change the priority afterwards and the card's
- * scale moves, but the scene's does not.
+ * the moment it was copied: body, character, which measurement it was worked
+ * out from, and the scale itself. It is a record, not a link - edit the
+ * character afterwards and the card's scale moves, but the scene's does not.
  */
 export const blankScene = () => ({
     scaleText: '',

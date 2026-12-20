@@ -3,7 +3,7 @@
  *
  * Everything is compared at ONE scale - the working scale, 1:6 by default.
  *
- * An earlier version anchored each body on the priority measurement, deriving a
+ * An earlier version anchored each body on one measurement, deriving a
  * different scale for every body so that measurement always matched exactly.
  * That turned out to hide the thing the app exists to show: forcing the bust to
  * match absorbs the entire size difference into the scale, so a body 17mm too
@@ -11,15 +11,14 @@
  * against the character at a single scale makes cards comparable to each other
  * and puts the real gap on screen.
  *
- * "Closest scale" survives as a per-body readout - the scale at which that
- * body's priority measurement would land exactly. It's what you'd build props
- * and clothing to. It no longer decides anything.
+ * Results are ordered by height. "Closest scale" survives as a per-body readout,
+ * shown as Actual Body Scale - the scale at which that body's bust would land
+ * exactly. It's what you'd build props and clothing to. It doesn't decide the
+ * order.
  */
 
 import { BODIES } from '../data/bodies'
 import { DEFAULT_WORKING_SCALE, scaleInRange, scaleName, snapDivisor } from './scaleUtils'
-
-export const PRIORITIES = ['height', 'bust', 'waist', 'hips']
 
 /** Everything that counts toward overall fit. Height included, by request. */
 export const SCORED = ['height', 'bust', 'waist', 'hips']
@@ -104,20 +103,22 @@ export const HEAD_SIZES = [37.5, 38, 38.5]
 export const DEFAULT_HEAD_SIZE = 38
 
 /**
- * What each catalogue can be sorted on.
+ * Results are always ordered by height: how close a body, with the chosen head
+ * sculpt, comes to the character at the chosen scale.
  *
- * Height came off the female list in October 2026. It is the only measurement
- * you can change after buying - hip pose, head sculpt, shoes - and ranking a
- * purchase on the adjustable axis is backwards. It is still compared and still
- * shown; it just stopped deciding the order.
+ * There used to be a Bust / Waist / Hips priority here, and height was left out
+ * of it in October 2026 because it was the softest figure in the catalogue. By
+ * December the user had measured enough pegs by hand to trust it, and was
+ * getting more from reading the comparisons on a card than from re-sorting the
+ * list, so height took over the order and the priority went.
  *
- * Male keeps it because male bodies are published with a peg height and little
- * else. That catalogue is parked; see parked/README.md.
+ * Actual Body Scale is a separate question and needs a measurement of its own.
+ * For female bodies that is bust, which is what it has been all along and what
+ * the user's dioramas are already built to: Kasumi on an S07C is 1:5 13/16.
+ * Male bodies are published with little but a height, so theirs comes from
+ * that. (Male is parked; see parked/README.md.)
  */
-export const PRIORITIES_BY_GENDER = {
-  Female: ['bust', 'waist', 'hips'],
-  Male: ['height'],
-}
+export const SCALE_BASIS = { Female: 'bust', Male: 'height' }
 
 /** What counts toward overall fit, per catalogue. */
 export const SCORED_BY_GENDER = {
@@ -194,7 +195,13 @@ export function heightAgainst(body, targetHeight, headSize = null) {
   return targetHeight
 }
 
-/** The shortest height genuinely known for a body. Used for its closest scale. */
+/**
+ * The shortest height genuinely known for a body.
+ *
+ * What a female body is ordered on and shown against: a 280-286 body counts as
+ * 280. The full range is still on the card, so the number beside the character
+ * is always the number that put the card where it is.
+ */
 export function heightAnchor(body, headSize = null) {
   const r = heightRange(body, headSize)
   return r ? r.min : null
@@ -205,8 +212,8 @@ export function heightAnchor(body, headSize = null) {
  *
  * @param character     measurements in mm: { height, bust, waist, hips }
  * @param opts.workingScale  scale divisor, e.g. 6 for 1:6
- * @param opts.priority      'height' | 'bust' | 'waist' | 'hips' - what to sort on
- * @param opts.sort          'least' | 'greatest' difference in that measurement
+ * @param opts.headSize      the head sculpt heights are worked out with
+ * @param opts.sort          'least' | 'greatest' difference in height
  * @param opts.count         how many to return, or null for all
  */
 // ---------------------------------------------------------------------------
@@ -252,7 +259,6 @@ export function describeFilters(f) {
 export function compareBodies(character, opts = {}) {
   const {
     workingScale = DEFAULT_WORKING_SCALE,
-    priority = 'bust',
     sort = 'least',
     count = null,
     gender = DEFAULT_GENDER,
@@ -261,7 +267,13 @@ export function compareBodies(character, opts = {}) {
     filters = null,
   } = opts
 
-  if (!PRIORITIES.includes(priority)) throw new Error(`bad priority: ${priority}`)
+  const basis = SCALE_BASIS[gender] ?? 'bust'
+
+  // Male heights keep the parked catalogue's own model: posed as near the
+  // target as their window allows. Everyone else counts at their shortest.
+  const heightOf = (body, target) => gender === 'Male'
+    ? heightAgainst(body, target, headSize)
+    : heightAnchor(body, headSize)
 
   const scaled = scaleCharacter(character, workingScale)
   const usable = (SCORED_BY_GENDER[gender] ?? SCORED).filter(k => scaled[k] != null)
@@ -277,8 +289,8 @@ export function compareBodies(character, opts = {}) {
     const chosen = pickBustPiece(body, scaled.bust)
     // Female bodies are only worth showing with a full set of measurements.
     // Male bodies are published with a peg height and often nothing else, so
-    // requiring the same set would empty the catalogue. There, the priority
-    // check below is the only bar - which today means height.
+    // requiring the same set would empty the catalogue. There, the height
+    // check below is the only bar.
     if (gender !== 'Male' &&
         (chosen.bust == null || ['waist', 'hips'].some(k => body[k] == null))) {
       excluded.push({ body, reason: 'incomplete measurements' })
@@ -288,7 +300,7 @@ export function compareBodies(character, opts = {}) {
     const deltas = {}
     let totalOff = 0
     for (const k of usable) {
-      const bodyVal = k === 'height' ? heightAgainst(body, scaled.height, headSize)
+      const bodyVal = k === 'height' ? heightOf(body, scaled.height)
                     : k === 'bust'   ? chosen.bust
                     : body[k]
       if (bodyVal == null) { deltas[k] = null; continue }
@@ -296,24 +308,22 @@ export function compareBodies(character, opts = {}) {
       totalOff += Math.abs(deltas[k])
     }
 
-    // A body with no figure for the measurement being sorted on can't be placed
-    // in that ordering at all. Sorting it to one end would be a lie in both
-    // directions - last under "least", first under "greatest" - so it drops out
-    // of this list entirely and still appears under every other priority.
-    if (deltas[priority] == null) {
-      excluded.push({ body, reason: `no ${priority} measurement` })
+    // A body with no height can't be placed in a height ordering. Sorting it to
+    // one end would be a lie in both directions - last under "least", first
+    // under "greatest" - so it is left out and the reason recorded. The build
+    // gives every body a height, so this should never have anything to catch.
+    if (deltas.height == null) {
+      excluded.push({ body, reason: 'no height measurement' })
       continue
     }
 
-    // Closest scale: where this body's priority measurement would land exactly.
-    // Reference only - it doesn't affect the comparison above.
-    const bodyPriority = priority === 'height' ? heightAnchor(body, headSize)
-                       : priority === 'bust'   ? chosen.bust
-                       : body[priority]
-    const charPriority = character[priority]
+    // Closest scale: where this body's basis measurement would land exactly.
+    // Reference only - it doesn't affect the comparison or the order.
+    const bodyBasis = basis === 'height' ? heightAnchor(body, headSize) : chosen.bust
+    const charBasis = character[basis]
     let closest = null
-    if (bodyPriority != null && charPriority) {
-      const divisor = charPriority / bodyPriority
+    if (bodyBasis != null && charBasis) {
+      const divisor = charBasis / bodyBasis
       closest = {
         divisor,
         snapped: snapDivisor(divisor),
@@ -325,12 +335,12 @@ export function compareBodies(character, opts = {}) {
 
     results.push({
       body,
-      priority,
+      scaleBasis: basis,                        // what Actual Body Scale came from
       workingScale,
       scaled,                                   // character at the working scale
       deltas,                                   // body minus that, per measurement
       totalOff,                                 // sum of |delta| across all scored
-      heightUsed: heightAgainst(body, scaled.height, headSize),
+      heightUsed: heightOf(body, scaled.height),
       heightRange: heightRange(body, headSize),
       headSize,
       proportions: PROPORTIONS.map(({ key, label }) => ({
@@ -347,7 +357,9 @@ export function compareBodies(character, opts = {}) {
     })
   }
 
-  const key = m => (m.deltas[priority] == null ? Infinity : Math.abs(m.deltas[priority]))
+  // To the hundredth of a millimetre, so two bodies that read the same height
+  // tie rather than being split by floating-point dust.
+  const key = m => Math.round(Math.abs(m.deltas.height) * 100)
 
   /**
    * How far the target sits from the middle of a body's height window.
@@ -357,17 +369,22 @@ export function compareBodies(character, opts = {}) {
    * sorted on height alone would be a pile of zeroes in data order. Everything
    * inside the window still matches; this only decides which match leads.
    *
-   * Female sorting is untouched: their windows are posability, they are ranked
-   * on four measurements rather than one, and the behaviour is already settled.
+   * Female bodies settle ties on shape instead - see fitOff.
    */
   const centreOff = m => {
     const r = m.heightRange
     if (!r || m.scaled.height == null) return 0
     return Math.abs(m.scaled.height - (r.min + r.max) / 2)
   }
-  const tie = gender === 'Male' && priority === 'height'
+  // Plenty of bodies share a height - three VCDs are all 274 - so those are
+  // ordered by how close their bust, waist and hips come, added together. It
+  // only ever decides between equal heights, and the closest leads whichever
+  // way the list is sorted.
+  const fitOff = m => ['bust', 'waist', 'hips']
+    .reduce((sum, k) => sum + Math.abs(m.deltas[k] ?? 0), 0)
+  const tie = gender === 'Male'
     ? (a, b) => centreOff(a) - centreOff(b)
-    : () => 0
+    : (a, b) => fitOff(a) - fitOff(b)
 
   results.sort((a, b) => {
     const primary = sort === 'greatest' ? key(b) - key(a) : key(a) - key(b)
@@ -391,7 +408,7 @@ export function compareBodies(character, opts = {}) {
 
 /** Rows for the CSV export - mirrors what's on screen. */
 export function buildExportRows(character, opts, outcome) {
-  const { workingScale, priority, sort, gender = DEFAULT_GENDER, headSize = DEFAULT_HEAD_SIZE, plannedBody = null, filters = null } = opts
+  const { workingScale, sort, gender = DEFAULT_GENDER, headSize = DEFAULT_HEAD_SIZE, plannedBody = null, filters = null } = opts
   // The two files have different shapes because the two catalogues hold
   // different facts. Female carries Bust Piece, because a female export can now
   // contain modular WorldBox bodies alongside seamless ones. Male carries Build
@@ -409,8 +426,7 @@ export function buildExportRows(character, opts, outcome) {
     // came from.
     ['Gender', gender],
     ['Scale Reference Selector', scaleName(workingScale)],
-    ['Measurement Priority Field', cap(priority)],
-    ['Sort by', `${cap(sort)} difference in ${cap(priority)}`],
+    ['Sort by', `${cap(sort)} difference in Height`],
     // Every body height below depends on this. The numbers stay plain so the
     // file still sorts and sums; the note says what they are.
     ['Head Sculpt', `${headSize}mm`],

@@ -40,7 +40,6 @@ import {
     filtersActive,
     materialLabel,
     materialsIn,
-    PRIORITIES_BY_GENDER,
     PROPORTIONS,
     compareBodies,
 } from '../utils/matching'
@@ -62,13 +61,6 @@ const FIELDS = [
     { key: 'hips', label: 'Hips' },
 ]
 
-const PRIORITY_OPTIONS = [
-    { value: 'height', label: 'Height' },
-    { value: 'bust', label: 'Bust' },
-    { value: 'waist', label: 'Waist' },
-    { value: 'hips', label: 'Hips' },
-]
-
 /**
  * The two catalogues.
  *
@@ -79,7 +71,7 @@ const PRIORITY_OPTIONS = [
 const SECTION_OPTIONS = GENDERS.map((g) => ({ value: g, label: g }))
 
 const SECTION_BLURB = {
-    Female: 'Seamless and jointed female bodies together. Sorted on whichever measurement matters most to you.',
+    Female: 'Seamless and jointed female bodies together, ordered by how close they come to your character\'s height.',
     Male: 'Male bodies, seamless and jointed together. Height is the question here - manufacturers rarely publish chest, waist or hips - so height is what these sort on, and each card carries a build so you can see whether it looks the part.',
 }
 
@@ -155,10 +147,9 @@ export default function Index() {
 
     // The form below is unchanged - it reads and writes the active entry
     // through these, so adding a roster did not mean rewriting every field.
-    const { name, values, priority, workingScale, headSize, sort } = entry
+    const { name, values, workingScale, headSize, sort } = entry
     const setName = (v) => patch({ name: v })
     const setValues = (v) => patch({ values: typeof v === 'function' ? v(entry.values) : v })
-    const setPriority = (v) => patch({ priority: v })
     const setWorkingScale = (v) => patch({ workingScale: v })
     const setHeadSize = (v) => patch({ headSize: v })
     const setSort = (v) => patch({ sort: v })
@@ -180,11 +171,8 @@ export default function Index() {
             const c = { name: e.name.trim(), ...mm }
             if (!needed.every((k) => c[k])) continue
 
-            const pri = PRIORITIES_BY_GENDER[gender].includes(e.priority)
-                ? e.priority
-                : PRIORITIES_BY_GENDER[gender][0]
             const o = {
-                workingScale: e.workingScale, priority: pri, sort: e.sort,
+                workingScale: e.workingScale, sort: e.sort,
                 count: null, gender, headSize: e.headSize, bodies: BODIES, filters,
             }
             sheets.push({
@@ -229,7 +217,7 @@ export default function Index() {
     }
 
     const loadRoster = (text) => {
-        const { entries, errors } = rosterFromCsv(text, gender, fromMM, unit)
+        const { entries, errors } = rosterFromCsv(text, fromMM, unit)
         if (!entries.length) {
             return { ok: false, message: errors[0] || 'Nothing could be read from that file.' }
         }
@@ -271,18 +259,6 @@ export default function Index() {
 
     const columns = width >= 1250 ? 3 : width >= 850 ? 2 : 1
 
-    // Male bodies are published with a peg height and little else, so height is
-    // the only thing there is data to sort on. Showing four buttons where three
-    // do nothing would just be a lie about what the section can do.
-    const priorityOptions = PRIORITY_OPTIONS.filter((o) =>
-        PRIORITIES_BY_GENDER[gender].includes(o.value))
-    const allowed = PRIORITIES_BY_GENDER[gender].includes(priority)
-    const activePriority = allowed ? priority : PRIORITIES_BY_GENDER[gender][0]
-
-    // Switching to Male with Waist selected would otherwise leave a dead choice
-    // sitting in state, and the next switch back would restore it silently.
-    if (!allowed && priority !== activePriority) setPriority(activePriority)
-
     // Male measurements beyond height are rarely published, so asking for a
     // full set would be asking for numbers that change nothing.
     const needed = gender === 'Male' ? ['height'] : ['height', 'bust', 'waist', 'hips']
@@ -312,7 +288,7 @@ export default function Index() {
      * "Choose a character": fill this slot from the built-in list.
      *
      * Name and the ten measurements, in whichever unit is showing - and nothing
-     * else. Scale, head sculpt, priority and sort are left exactly where they
+     * else. Scale, head sculpt and sort are left exactly where they
      * were: the list says what a character is at 1:1, not how to look at her.
      * A measurement the list does not have is cleared rather than left over from
      * whoever was in the slot before. Every box stays editable afterwards.
@@ -344,7 +320,7 @@ export default function Index() {
 
     const ready = needed.every((k) => character[k])
     const opts = {
-        workingScale, priority: activePriority, sort, count: null, gender, headSize, bodies: BODIES,
+        workingScale, sort, count: null, gender, headSize, bodies: BODIES,
         plannedBody: entry.plannedBody, filters,
     }
 
@@ -354,7 +330,7 @@ export default function Index() {
     const bodyName = (code) => BODIES.find((b) => b.code === code)?.name ?? code
     const outcome = useMemo(
         () => (ready ? compareBodies(character, opts) : null),
-        [character, workingScale, activePriority, sort, gender, headSize, ready, filters]
+        [character, workingScale, sort, gender, headSize, ready, filters]
     )
 
     const onExport = async () => {
@@ -371,10 +347,10 @@ export default function Index() {
      * "Use for scene": copy this body's Actual Body Scale into the scene, and
      * make this character the one the scene is about.
      *
-     * A copy, not a link. Actual Body Scale is the character's priority
-     * measurement over the body's, so it moves when the priority does - and
-     * switching to Hips just to have a look should not resize every prop in
-     * the scene. The scene field stays editable afterwards.
+     * A copy, not a link. Actual Body Scale is the character's bust over the
+     * body's, so it moves if you edit the character - and trying a different
+     * number just to have a look should not resize every prop in the scene.
+     * The scene field stays editable afterwards.
      */
     const chooseForScene = (r) => {
         if (!r.closest) return
@@ -387,14 +363,14 @@ export default function Index() {
                 scaleText: r.closest.name,
                 bodyName: r.body.name,
                 characterName: name.trim() || `Character ${active + 1}`,
-                priority: activePriority,
+                measure: r.scaleBasis,
             },
         }))
     }
 
     // Lit only while the scene still holds exactly what this card would give
-    // it - same character, same body, same scale. Change the priority and the
-    // card's scale moves, so it stops claiming to be the scene's.
+    // it - same character, same body, same scale. Edit the character's bust and
+    // the card's scale moves, so it stops claiming to be the scene's.
     const isSceneScale = (r) =>
         !!r.closest &&
         isFocus(scene, entry) &&
@@ -465,7 +441,7 @@ export default function Index() {
                         ]
                         : [
                             "Start by choosing a character from the list, or by entering your own character's name and their real world measurements for height, bust, waist, and hips (in either cm or mm) in the fields below.",
-                            'Next, choose which measurement field is most important to you and your project: Height, Bust, Waist, or Hips.',
+                            "Next, choose your scale and head sculpt. Bodies are listed by how close they come to your character's height at that scale.",
                             'Your results will be displayed below. Click on a card to view more details.',
                         ]
                     ).map((line, i) => (
@@ -602,7 +578,7 @@ export default function Index() {
                     <ThemedText style={[styles.label, { color: theme.muted }]}>
                         All optional. These describe shape rather than size, and never affect the
                         ordering — they are shown on each card so you can see how close the
-                        proportions are once the bust, waist and hips have got you close on size.
+                        proportions are.
                     </ThemedText>
                     <View style={styles.measureRow}>
                         {PROPORTIONS.map((f) => (
@@ -623,21 +599,13 @@ export default function Index() {
 
                     <Spacer height={18} />
 
-                    <ThemedText style={styles.controlName}>Measurement Priority Field</ThemedText>
+                    <ThemedText style={styles.controlName}>Sort by</ThemedText>
                     <ThemedText style={[styles.label, { color: theme.muted }]}>
-                        Choose which measurement field is most important to you and your project. This helps
-                        sort the results list.
+                        Results are ordered by height, using the scale and head sculpt below. A body with a
+                        height range counts at its shortest. Bodies of the same height are ordered by how
+                        close their bust, waist and hips come.
                     </ThemedText>
-                    <SegmentedControl options={priorityOptions} value={activePriority} onChange={setPriority} />
-
-                    <Spacer height={18} />
-
-                    <View style={styles.fieldRow}>
-                        <View>
-                            <ThemedText style={[styles.label, { color: theme.muted }]}>Sort by</ThemedText>
-                            <SegmentedControl options={SORT_OPTIONS} value={sort} onChange={setSort} />
-                        </View>
-                    </View>
+                    <SegmentedControl options={SORT_OPTIONS} value={sort} onChange={setSort} />
 
                     <Spacer height={18} />
                     <ThemedText style={styles.controlName}>Scale Reference Selector</ThemedText>
@@ -749,7 +717,7 @@ export default function Index() {
                             {SECTION_OPTIONS.length > 1 ? ' ' + gender.toLowerCase() : ''} result
                             {(outcome.filtered ? outcome.total : outcome.results.length) === 1 ? '' : 's'} based on the data
                             you provided, compared at {scaleLabel} and sorted by{' '}
-                            {cap(sort)} difference in {cap(activePriority)}
+                            {cap(sort)} difference in Height
                             {outcome.filtered ? ` - showing ${describeFilters(filters)} only.` : '.'}
                         </ThemedText>
                         {entry.plannedBody && plannedIsHidden(entry.plannedBody) ? (

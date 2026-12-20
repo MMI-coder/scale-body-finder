@@ -215,7 +215,7 @@ export default function Scene() {
                             {src ? (
                                 <ThemedText style={[styles.label, { color: theme.muted, marginBottom: 0, marginTop: 4 }]}>
                                     {fromCard
-                                        ? `From the ${src.bodyName} for ${src.characterName}, on ${cap(src.priority)}.`
+                                        ? `From the ${src.bodyName} for ${src.characterName}, on ${cap(src.measure)}.`
                                         : `Changed by hand. It was ${src.scaleText}, from the ${src.bodyName} for ${src.characterName}.`}
                                 </ThemedText>
                             ) : null}

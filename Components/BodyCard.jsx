@@ -87,7 +87,7 @@ const BodyCard = ({ result, unit, expanded, onToggle, onUseForScene, inScene, pl
     const { width, height: winH } = useWindowDimensions()
     const [lightbox, setLightbox] = useState(false)
 
-    const { body, priority, scaled, deltas, heightRange, heightUsed, closest, bustOptions } = result
+    const { body, scaled, deltas, heightRange, heightUsed, closest, scaleBasis, bustOptions } = result
 
     // Shape, as against the size the table above measures. Shown whenever the
     // body has any of them - a body's own figure is worth seeing even with
@@ -126,7 +126,9 @@ const BodyCard = ({ result, unit, expanded, onToggle, onUseForScene, inScene, pl
         : '—'
 
     // A body whose range contains the target can simply be posed to it.
-    const heightMet = heightRange && deltas.height === 0
+    // Asked of the whole range, not the shortest height the row above shows.
+    const heightMet = heightRange && scaled.height != null &&
+        scaled.height >= heightRange.min && scaled.height <= heightRange.max
 
     return (
         <ThemedCard style={[styles.card, planned && { borderColor: Colors.primary, borderWidth: 2 }]}>
@@ -213,7 +215,7 @@ const BodyCard = ({ result, unit, expanded, onToggle, onUseForScene, inScene, pl
                         </ThemedText>
                         {closest ? (
                             <ThemedText style={[styles.scaleLabel, { color: theme.muted }]}>
-                                Scale Multiplier ×{closest.multiplier.toFixed(5)}
+                                Scale Multiplier ×{closest.multiplier.toFixed(5)} · from {labels[scaleBasis]}
                             </ThemedText>
                         ) : null}
                         {/* The same readout as under the Scale Reference Selector, at this
@@ -264,10 +266,9 @@ const BodyCard = ({ result, unit, expanded, onToggle, onUseForScene, inScene, pl
                                           : body[k]
                             const delta = k === 'bust' ? bustDelta : deltas[k]
                             if (bodyVal == null && scaled[k] == null) return null
-                            const isPriority = k === priority
                             return (
                                 <View key={k} style={[styles.tr, { borderColor: theme.cardBorder }]}>
-                                    <ThemedText style={[styles.td, styles.colName, isPriority && styles.priority]}>
+                                    <ThemedText style={[styles.td, styles.colName, k === 'height' && styles.sortedOn]}>
                                         {labels[k]}
                                     </ThemedText>
                                     <Num mm={bodyVal} other={scaled[k]} unit={unit} theme={theme}
@@ -462,7 +463,7 @@ const styles = StyleSheet.create({
     th: { flex: 1, fontSize: 11, textAlign: 'right', fontWeight: '600' },
     td: { flex: 1, fontSize: 16, textAlign: 'right', fontVariant: ['tabular-nums'] },
     colName: { flex: 1.1, textAlign: 'left' },
-    priority: { fontWeight: '800' },
+    sortedOn: { fontWeight: '800' },
     diff: { fontWeight: '700' },
 
     metNote: { fontSize: 12, fontWeight: '600', lineHeight: 17 },

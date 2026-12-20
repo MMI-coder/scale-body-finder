@@ -4,7 +4,7 @@ import ThemedText from './ThemedText'
 
 /**
  * A row of mutually exclusive options - used for the unit toggle, the
- * bust/waist/hips priority, and how many results to show.
+ * head sculpt, the sort direction and the material filter.
  */
 const SegmentedControl = ({ options, value, onChange, style }) => {
     const colorScheme = useColorScheme()

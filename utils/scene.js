@@ -79,7 +79,7 @@ export function sceneToCsv(scene, { cast = [], focusName = null, unit = 'cm' } =
     if (fromCard) {
         rows.push(['Scale From Body', src.bodyName])
         rows.push(['Scale From Character', src.characterName])
-        rows.push(['Scale From Priority', cap(src.priority)])
+        rows.push(['Scale From Measurement', cap(src.measure)])
     }
     rows.push(['Focus Character', focusName || ''])
     rows.push(['Characters', ...cast])
@@ -146,7 +146,8 @@ export function sceneFromCsv(text) {
             scaleText,
             bodyName: one('Scale From Body'),
             characterName: one('Scale From Character'),
-            priority: one('Scale From Priority').toLowerCase(),
+            // Scenes saved before December 2026 call this Scale From Priority.
+            measure: (one('Scale From Measurement') || one('Scale From Priority')).toLowerCase(),
         }
         : null
 

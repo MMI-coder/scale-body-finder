@@ -12,21 +12,23 @@ Scale is an **output**, not an input. You don't shrink a character to 1:6 and
 hunt for something that fits — you ask what scale each body would have to be for
 it to fit, and report that.
 
-The priority measurement is the anchor:
+Bust is the anchor for that:
 
 ```
-scale = body[priority] / character[priority]
+scale = character.bust / body.bust     // 1:5 13/16 for Kasumi on an S07C
 ```
 
-At that scale the priority matches exactly by construction, and the other two
+At that scale the bust matches exactly by construction, and the other
 measurements are the test of whether it holds up.
 
-Results are **a set of options, not a ranking**. Nothing is labelled a winner.
-Bodies measured by hand carry ±1mm, which is wider than most of the gaps
-involved, so ordering them would be false precision.
+**Results are ordered by height**: how close each body, with the head sculpt you
+choose, comes to the character at the scale you choose. A body with a height
+range counts at its shortest. Bodies of the same height are ordered by how close
+their bust, waist and hips come, added together.
 
-Only bust, waist and hips decide which bodies come back. Height, underbust,
-shoulder, arm and inseam are shown but never used to pick.
+Every height is an estimate that depends on the head fitted, and the card says
+where each one came from. Everything else on a card is there to be read, not to
+move it up or down the list.
 
 ## Running it
 

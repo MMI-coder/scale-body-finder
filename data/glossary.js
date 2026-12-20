@@ -27,10 +27,6 @@ export const GLOSSARY = [
     "definition": "Defaults to 1:6th scale. The selector allows the user to quickly see their character's scaled measurements at various scales."
   },
   {
-    "term": "Measurement Priority Field",
-    "definition": "This allows the user to choose which measurement is the most important to them when finding a body that will be faithful to their character. Works in conjunction with the Actual Body Scale shown on the results cards."
-  },
-  {
     "term": "Actual Body Scale",
     "definition": "The actual scale your character fits into. This is a direct comparison of the measurements from the Scale Reference Selector to the real world measurements of the body being viewed. It is intended to help creators know how they should size the clothing, accessories, props, and/or environments for their character that may benefit from being made to the same perceived scale as the character itself."
   },
@@ -128,7 +124,7 @@ export const GLOSSARY = [
   },
   {
     "term": "Sort by",
-    "definition": "Based on the Measurement Priority Field, this lets you sort by the closest results to your choice, or the greatest difference. Most useful when prioritizing height."
+    "definition": "This lets you sort by the bodies closest to your character's height, or the greatest difference."
   },
   {
     "term": "Show",
