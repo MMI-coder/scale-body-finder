@@ -1058,18 +1058,18 @@ export const BODIES = [
     "bodyType": "Seamless",
     "build": null,
     "bustPiece": null,
-    "pegMin": 271,
+    "pegMin": 273,
     "pegMax": 274,
     "pegMfr": 260,
     "head": null,
     "heightMin": null,
     "heightMax": null,
-    "bust": 155,
+    "bust": 154,
     "underbust": 92,
     "waist": 85,
     "hips": 150,
     "breastHeight": 28,
-    "breastWidth": 24,
+    "breastWidth": 23,
     "breastDepth": 22,
     "waistWidth": 26,
     "hipWidth": 54,
@@ -1084,15 +1084,15 @@ export const BODIES = [
     "pegSource": "measured",
     "heightsByHead": {
       "38": {
-        "min": 285,
+        "min": 287,
         "max": 288
       },
       "37.5": {
-        "min": 284.5,
+        "min": 286.5,
         "max": 287.5
       },
       "38.5": {
-        "min": 285.5,
+        "min": 287.5,
         "max": 288.5
       }
     },
@@ -1108,18 +1108,18 @@ export const BODIES = [
     "bodyType": "Seamless",
     "build": null,
     "bustPiece": null,
-    "pegMin": 271,
+    "pegMin": 273,
     "pegMax": 274,
     "pegMfr": 260,
     "head": null,
     "heightMin": null,
     "heightMax": null,
-    "bust": 155,
+    "bust": 154,
     "underbust": 92,
     "waist": 85,
     "hips": 150,
     "breastHeight": 28,
-    "breastWidth": 24,
+    "breastWidth": 23,
     "breastDepth": 22,
     "waistWidth": 26,
     "hipWidth": 54,
@@ -1134,15 +1134,15 @@ export const BODIES = [
     "pegSource": "measured",
     "heightsByHead": {
       "38": {
-        "min": 285,
+        "min": 287,
         "max": 288
       },
       "37.5": {
-        "min": 284.5,
+        "min": 286.5,
         "max": 287.5
       },
       "38.5": {
-        "min": 285.5,
+        "min": 287.5,
         "max": 288.5
       }
     },
